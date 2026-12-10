@@ -56,13 +56,44 @@ test('exact non-URI identifiers and independently named associations are accepte
   assert.equal(report.issues.numWarnings, 0);
 });
 
-test('duplicate labels, shared animations, shared targets and nondefault neutral values are valid', async () => {
+test('distinct names, shared animations, shared targets and nondefault neutral values are valid', async () => {
   const a = asset();
   a.nodes[1].translation = [1, 0, 0];
-  a.extensions.KHR_character_expression.expressions.push(structuredClone(entry(a)));
+  a.extensions.KHR_character_expression.expressions.push({...structuredClone(entry(a)), name: 'sharedTarget'});
   const report = await check(a);
   assert.equal(report.issues.numErrors, 0);
   assert(!report.issues.messages.some(m => m.code === 'KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE'));
+});
+
+test('both compiled APIs report duplicate native names at the later property', async () => {
+  for (const bytes of [false, true]) for (const sameAnimation of [false, true]) {
+    const a = asset();
+    const duplicate = structuredClone(entry(a));
+    if (!sameAnimation) {
+      a.animations.push(structuredClone(a.animations[0]));
+      duplicate.animation = a.animations.length - 1;
+    }
+    const expressions = a.extensions.KHR_character_expression.expressions;
+    const later = expressions.length;
+    expressions.push(duplicate);
+    const report = await check(a, bytes);
+    const issues = report.issues.messages.filter(m => m.code === 'KHR_CHARACTER_EXPRESSION_DUPLICATE_NAME');
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].pointer, `/extensions/KHR_character_expression/expressions/${later}/name`);
+    assert.match(issues[0].message, /expressions\/0\/name/);
+  }
+});
+
+test('compiled APIs compare native names exactly without normalization', async () => {
+  for (const bytes of [false, true]) {
+    const a = asset();
+    a.extensions.KHR_character_expression.expressions = ['smile', 'Smile', ' smile', 'smile ', 'é', 'e\u0301', '__proto__', 'toString']
+      .map(name => ({name, animation: 0}));
+    const report = await check(a, bytes);
+    assert.equal(report.issues.numErrors, 0);
+    a.extensions.KHR_character_expression.expressions.push({name: JSON.parse('"\\u0073mile"'), animation: 0});
+    assert((await check(a, bytes)).issues.messages.some(m => m.code === 'KHR_CHARACTER_EXPRESSION_DUPLICATE_NAME'));
+  }
 });
 
 test('pose type and mapping bounds remain asset validity gates', async () => {
@@ -75,16 +106,34 @@ test('pose type and mapping bounds remain asset validity gates', async () => {
 
 test('visibility ancestor conflicts and always roles are valid metadata', async () => {
   const a = asset();
-  a.nodes[0].extensions.KHR_node_visibility_hint = {role: 'third_person'};
-  a.nodes[2].extensions.KHR_node_visibility_hint = {role: 'first_person'};
-  a.meshes[0].primitives[0].extensions.KHR_mesh_primitive_visibility_hint = {role: 'always'};
+  a.nodes[0].extensions.KHR_node_visibility_hint = {roles: ['third_person']};
+  a.nodes[2].extensions.KHR_node_visibility_hint = {roles: ['first_person', 'ACME_view']};
+  a.meshes[0].primitives[0].extensions.KHR_mesh_primitive_visibility_hint = {roles: ['always']};
   assert.equal((await check(a)).issues.numErrors, 0);
+});
+
+test('legacy role, malformed roles and required visibility hints are rejected', async () => {
+  const hints = [a => a.nodes[2].extensions.KHR_node_visibility_hint,
+    a => a.meshes[0].primitives[0].extensions.KHR_mesh_primitive_visibility_hint];
+  for (const hint of hints) {
+    for (const mutate of [h => { delete h.roles; h.role = 'third_person'; },
+      h => { h.roles = 'third_person'; }, h => { h.roles = []; },
+      h => { h.roles = ['first_person', 'first_person']; }, h => { h.roles = ['']; }]) {
+      const a = asset(); mutate(hint(a));
+      assert((await check(a)).issues.numErrors > 0);
+    }
+  }
+  for (const name of ['KHR_node_visibility_hint', 'KHR_mesh_primitive_visibility_hint']) {
+    const a = asset(); a.extensionsRequired = [name];
+    const report = await check(a);
+    assert(report.issues.messages.some(m => m.code === 'PROHIBITED_EXTENSION_REQUIRED' && m.severity === 0));
+  }
 });
 
 test('blend threshold warns while custom tokens stay valid', async () => {
   const a = asset();
   entry(a).extensions.KHR_character_expression_suppression.suppressions = [
-    {target: 0, threshold: 0.4}, {target: 0, type: 'ACME_custom', amount: 0.2}
+    {target: 0, threshold: 0.4}, {target: 0, name: 'Soft', type: 'ACME_custom', amount: 0.2}
   ];
   const report = await check(a);
   assert.equal(report.issues.numErrors, 0);
