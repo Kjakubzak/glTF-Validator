@@ -148,17 +148,17 @@ List<String> _getVisibilityRoles(Map<String, Object> map, Context context) {
   return roles;
 }
 
-/// Marker for an asset containing character content; it selects no root node.
-class KhrCharacter extends GltfProperty {
-  KhrCharacter._(Map<String, Object> extensions, Object extras)
-      : super(extensions, extras);
+/// A root `KHR_character` object. The extension defines none, so the object
+/// is reported and otherwise ignored.
+class KhrCharacterLegacyObject extends GltfProperty {
+  KhrCharacterLegacyObject._() : super(const <String, Object>{}, null);
 
-  static KhrCharacter fromMap(Map<String, Object> map, Context context) {
+  static KhrCharacterLegacyObject fromMap(
+      Map<String, Object> map, Context context) {
     if (context.validate) {
-      checkMembers(map, const <String>[], context);
+      context.addIssue(LinkError.khrCharacterLegacyObject);
     }
-    return KhrCharacter._(
-        getExtensions(map, KhrCharacter, context), getExtras(map, context));
+    return KhrCharacterLegacyObject._();
   }
 }
 
@@ -589,7 +589,7 @@ class KhrCharacterExpression extends GltfProperty
 
   @override
   void link(Gltf gltf, Context context) {
-    _requireRootObject(gltf, context, KHR_CHARACTER);
+    _requireUsed(gltf, context, KHR_CHARACTER);
     context.path.add(EXPRESSIONS);
     expressions.forEachWithIndices((i, expression) {
       context.path.add(i.toString());
@@ -768,7 +768,7 @@ class KhrCharacterExpressionMapping extends GltfProperty {
 
   @override
   void link(Gltf gltf, Context context) {
-    _requireRootObject(gltf, context, KHR_CHARACTER);
+    _requireUsed(gltf, context, KHR_CHARACTER);
     _requireRootObject(gltf, context, KHR_CHARACTER_EXPRESSION);
     final expressionRoot = gltf.extensions[KHR_CHARACTER_EXPRESSION];
     if (expressionRoot is! KhrCharacterExpression) return;
@@ -889,7 +889,7 @@ class KhrCharacterSkeletonMapping extends GltfProperty {
 
   @override
   void link(Gltf gltf, Context context) {
-    _requireRootObject(gltf, context, KHR_CHARACTER);
+    _requireUsed(gltf, context, KHR_CHARACTER);
     context.path.add(SKELETAL_RIG_MAPPINGS);
     skeletalRigMappings.forEach((rig, joints) {
       context.path.add(rig);
@@ -928,7 +928,7 @@ class KhrCharacterReferencePose extends GltfProperty {
 
   @override
   void link(Gltf gltf, Context context) {
-    _requireRootObject(gltf, context, KHR_CHARACTER);
+    _requireUsed(gltf, context, KHR_CHARACTER);
     final animationIndex = gltf.animations.indexWhere((animation) =>
         animation?.extensions[KHR_CHARACTER_REFERENCE_POSE] == this);
     if (animationIndex == -1) {
@@ -1103,7 +1103,7 @@ class KhrMeshPrimitiveVisibilityHint extends GltfProperty {
 
 const Extension khrCharacterExtension =
     Extension(KHR_CHARACTER, <Type, ExtensionDescriptor>{
-  Gltf: ExtensionDescriptor(KhrCharacter.fromMap),
+  Gltf: ExtensionDescriptor(KhrCharacterLegacyObject.fromMap),
 });
 
 const Extension khrCharacterExpressionExtension =

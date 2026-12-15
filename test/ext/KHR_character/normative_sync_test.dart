@@ -185,16 +185,17 @@ Future<void> main() async {
         contains(LinkError.khrCharacterExpressionDuplicateName));
   });
 
-  test('marker has no root or metadata dependency', () async {
-    final map = <String, Object>{
-      'asset': <String, Object>{'version': '2.0'},
-      'extensionsUsed': <Object>[KHR_CHARACTER],
-      'extensionsRequired': <Object>[KHR_CHARACTER],
-      'extensions': <String, Object>{KHR_CHARACTER: <String, Object>{}}
-    };
-    final reader = await validate(map, resources: true);
-    expect(reader.context.errors, isEmpty);
-    expect(reader.context.warnings, isEmpty);
+  test('the listing alone designates a character, used or required', () async {
+    for (final required in <bool>[false, true]) {
+      final map = <String, Object>{
+        'asset': <String, Object>{'version': '2.0'},
+        'extensionsUsed': <Object>[KHR_CHARACTER],
+        if (required) 'extensionsRequired': <Object>[KHR_CHARACTER],
+      };
+      final reader = await validate(map, resources: true);
+      expect(reader.context.errors, isEmpty, reason: '$required');
+      expect(reader.context.warnings, isEmpty, reason: '$required');
+    }
   });
 
   test(

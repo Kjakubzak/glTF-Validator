@@ -121,6 +121,7 @@
 |KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE|Expression response validation is incomplete because a target or referenced resource could not be interpreted.|Information|
 |KHR_CHARACTER_INVALID_EXPRESSION_TARGET|Animation channel target is incompatible with this character expression type.|Error|
 |KHR_CHARACTER_INVALID_TEXTURE_EXPRESSION_POINTER|Texture expression channel must target the offset, scale, or rotation property of a KHR_texture_transform object.|Error|
+|KHR_CHARACTER_LEGACY_OBJECT|KHR_character defines no extension object; listing it in extensionsUsed designates a character.|Error|
 |KHR_CHARACTER_REFERENCE_POSE_INPUT_COUNT|A reference-pose sampler input accessor must contain exactly one element. Found `%1`.|Error|
 |KHR_CHARACTER_REFERENCE_POSE_INVALID_INTERPOLATION|A reference-pose sampler must use LINEAR or STEP interpolation. Found '`%1`'.|Error|
 |KHR_CHARACTER_REFERENCE_POSE_INVALID_TARGET|A reference-pose channel must target an ordinary node translation, rotation, or scale property.|Error|
