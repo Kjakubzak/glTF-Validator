@@ -956,6 +956,7 @@ Future<void> main() async {
         issue.type == LinkError.undeclaredExtension &&
         issue.pointer == '/extensions/$KHR_CHARACTER');
     expect(undeclared, hasLength(1));
+    expect(characterDependency(objectOnlyReader), hasLength(4));
   });
 
   test('a KHR_character object is reported wherever it appears', () async {
@@ -984,6 +985,31 @@ Future<void> main() async {
         nodeReader.context.issues
             .where((issue) => issue.type == LinkError.khrCharacterLegacyObject),
         isEmpty);
+
+    final nested = await loadMap();
+    final expression =
+        (nested['extensions'] as Map<String, Object>)[KHR_CHARACTER_EXPRESSION]
+            as Map<String, Object>;
+    expression['extensions'] = <String, Object>{
+      KHR_CHARACTER: <String, Object>{}
+    };
+    final nestedReader = await readMap(nested);
+    expect(
+        nestedReader.context.issues.where((issue) =>
+            issue.type == LinkError.unexpectedExtensionObject &&
+            issue.pointer ==
+                '/extensions/$KHR_CHARACTER_EXPRESSION/extensions/$KHR_CHARACTER'),
+        hasLength(1));
+
+    final scalar = await loadMap();
+    (scalar['extensions'] as Map<String, Object>)[KHR_CHARACTER] = 5;
+    final scalarReader = await readMap(scalar);
+    expect(
+        scalarReader.context.errors.map((issue) => issue.type),
+        unorderedEquals(<IssueType>[
+          SchemaError.typeMismatch,
+          LinkError.khrCharacterLegacyObject
+        ]));
   });
 
   test('texture expressions require pointer and transform declarations',

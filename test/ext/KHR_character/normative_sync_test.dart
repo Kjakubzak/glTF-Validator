@@ -193,8 +193,8 @@ Future<void> main() async {
         if (required) 'extensionsRequired': <Object>[KHR_CHARACTER],
       };
       final reader = await validate(map, resources: true);
-      expect(reader.context.errors, isEmpty, reason: '$required');
-      expect(reader.context.warnings, isEmpty, reason: '$required');
+      expect(reader.context.errors, isEmpty, reason: 'required: $required');
+      expect(reader.context.warnings, isEmpty, reason: 'required: $required');
     }
   });
 
