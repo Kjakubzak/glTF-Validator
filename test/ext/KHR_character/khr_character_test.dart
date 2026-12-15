@@ -125,8 +125,8 @@ Future<void> main() async {
         isEmpty);
     expect(reader.context.errors, isEmpty);
 
-    final character = result.gltf.extensions[KHR_CHARACTER] as KhrCharacter;
-    expect(character, isA<KhrCharacter>());
+    expect(result.gltf.extensionsUsed, contains(KHR_CHARACTER));
+    expect(result.gltf.extensions.containsKey(KHR_CHARACTER), isFalse);
 
     final expressions = result.gltf.extensions[KHR_CHARACTER_EXPRESSION]
         as KhrCharacterExpression;
@@ -933,12 +933,83 @@ Future<void> main() async {
     expect(reader.context.errors, isNotEmpty);
   });
 
-  test('dependent extensions require the character root object', () async {
-    final map = await loadMap();
-    (map['extensions'] as Map<String, Object>).remove(KHR_CHARACTER);
-    final reader = await readMap(map);
-    expect(reader.context.issues.map((issue) => issue.type),
-        contains(SchemaError.unsatisfiedDependency));
+  test('dependent extensions require the character listing', () async {
+    Iterable<Issue> characterDependency(GltfJsonReader reader) =>
+        reader.context.issues.where((issue) =>
+            issue.type == SchemaError.unsatisfiedDependency &&
+            issue.message.contains("'$KHR_CHARACTER'"));
+
+    final listed = await readMap(await loadMap());
+    expect(characterDependency(listed), isEmpty);
+
+    final unlisted = await loadMap();
+    (unlisted['extensionsUsed'] as List<Object>).remove(KHR_CHARACTER);
+    // Expression, mapping, skeleton mapping and reference pose.
+    expect(characterDependency(await readMap(unlisted)), hasLength(4));
+
+    final objectOnly = await loadMap();
+    (objectOnly['extensionsUsed'] as List<Object>).remove(KHR_CHARACTER);
+    (objectOnly['extensions'] as Map<String, Object>)[KHR_CHARACTER] =
+        <String, Object>{};
+    final objectOnlyReader = await readMap(objectOnly);
+    final undeclared = objectOnlyReader.context.issues.where((issue) =>
+        issue.type == LinkError.undeclaredExtension &&
+        issue.pointer == '/extensions/$KHR_CHARACTER');
+    expect(undeclared, hasLength(1));
+    expect(characterDependency(objectOnlyReader), hasLength(4));
+  });
+
+  test('a KHR_character object is reported wherever it appears', () async {
+    final root = await loadMap();
+    (root['extensions'] as Map<String, Object>)[KHR_CHARACTER] =
+        <String, Object>{'ignored': true};
+    final rootReader = await readMap(root);
+    final legacy = rootReader.context.issues
+        .where((issue) => issue.type == LinkError.khrCharacterLegacyObject);
+    expect(legacy, hasLength(1));
+    expect(legacy.single.pointer, '/extensions/$KHR_CHARACTER');
+    expect(legacy.single.type.severity, Severity.Error);
+    expect(rootReader.context.errors, hasLength(1));
+
+    final node = await loadMap();
+    final nodeExtensions = ((node['nodes'] as List<Object>)[0]
+        as Map<String, Object>)['extensions'] as Map<String, Object>;
+    nodeExtensions[KHR_CHARACTER] = <String, Object>{};
+    final nodeReader = await readMap(node);
+    expect(
+        nodeReader.context.issues.where((issue) =>
+            issue.type == LinkError.unexpectedExtensionObject &&
+            issue.pointer == '/nodes/0/extensions/$KHR_CHARACTER'),
+        hasLength(1));
+    expect(
+        nodeReader.context.issues
+            .where((issue) => issue.type == LinkError.khrCharacterLegacyObject),
+        isEmpty);
+
+    final nested = await loadMap();
+    final expression =
+        (nested['extensions'] as Map<String, Object>)[KHR_CHARACTER_EXPRESSION]
+            as Map<String, Object>;
+    expression['extensions'] = <String, Object>{
+      KHR_CHARACTER: <String, Object>{}
+    };
+    final nestedReader = await readMap(nested);
+    expect(
+        nestedReader.context.issues.where((issue) =>
+            issue.type == LinkError.unexpectedExtensionObject &&
+            issue.pointer ==
+                '/extensions/$KHR_CHARACTER_EXPRESSION/extensions/$KHR_CHARACTER'),
+        hasLength(1));
+
+    final scalar = await loadMap();
+    (scalar['extensions'] as Map<String, Object>)[KHR_CHARACTER] = 5;
+    final scalarReader = await readMap(scalar);
+    expect(
+        scalarReader.context.errors.map((issue) => issue.type),
+        unorderedEquals(<IssueType>[
+          SchemaError.typeMismatch,
+          LinkError.khrCharacterLegacyObject
+        ]));
   });
 
   test('texture expressions require pointer and transform declarations',

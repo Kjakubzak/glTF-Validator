@@ -71,7 +71,7 @@ NuGet package [Third-party contribution]: https://www.nuget.org/packages/GltfVal
 
 The character-family implementation tracks the extension specification in
 [KhronosGroup/glTF#2512](https://github.com/KhronosGroup/glTF/pull/2512) at
-commit `7ab5368a87d1d303dff33ec5f9aad42752e84c78`. It validates asset shape,
+commit `d854c22fd66fab9140190823277fe36c91b4573f`. It validates asset shape,
 references, concrete targets, classifier uniqueness, native expression name
 uniqueness and decoded animation data. It reports affected expression checks as incomplete when
 declared target or derived extensions, or referenced resources, cannot be

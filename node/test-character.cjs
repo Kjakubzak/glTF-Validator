@@ -21,11 +21,23 @@ test('compiled package exposes current family extension names', () => {
   assert(!supported.includes('KHR_character_expression_texture'));
 });
 
-test('bytes and string APIs accept canonical fixture and marker only assets', async () => {
+test('bytes and string APIs accept canonical fixture and listing only assets', async () => {
   const marker = { asset: {version: '2.0'}, extensionsUsed: ['KHR_character'],
-    extensionsRequired: ['KHR_character'], extensions: {KHR_character: {}} };
+    extensionsRequired: ['KHR_character'] };
   for (const json of [marker, asset()]) for (const bytes of [false, true]) {
     assert.equal((await check(json, bytes)).issues.numErrors, 0);
+  }
+});
+
+test('both compiled APIs reject a root KHR_character object', async () => {
+  for (const bytes of [false, true]) {
+    const legacy = asset();
+    legacy.extensions.KHR_character = {};
+    const report = await check(legacy, bytes);
+    assert.equal(report.issues.numErrors, 1);
+    const [issue] = report.issues.messages.filter(m => m.severity === 0);
+    assert.equal(issue.code, 'KHR_CHARACTER_LEGACY_OBJECT');
+    assert.equal(issue.pointer, '/extensions/KHR_character');
   }
 });
 

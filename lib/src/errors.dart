@@ -747,6 +747,12 @@ class LinkError extends IssueType {
       (args) => 'Expression animation channel ${args[0]} is already '
           'classified by ${_q(args[1])}.');
 
+  static final LinkError khrCharacterLegacyObject = LinkError._(
+      'KHR_CHARACTER_LEGACY_OBJECT',
+      (args) => 'KHR_character defines no extension object; listing it in '
+          'extensionsUsed designates a character.',
+      Severity.Error);
+
   static final LinkError khrCharacterSuppressionIgnoredThreshold = LinkError._(
       'KHR_CHARACTER_SUPPRESSION_IGNORED_THRESHOLD',
       (args) =>

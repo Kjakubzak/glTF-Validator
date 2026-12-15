@@ -20,7 +20,6 @@
     "KHR_texture_transform"
   ],
   "extensions": {
-    "KHR_character": {},
     "KHR_character_expression": {
       "expressions": [
         {
