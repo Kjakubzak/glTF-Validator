@@ -20,6 +20,7 @@ import 'package:gltf/gltf.dart' show kGltfValidatorVersion;
 import 'package:gltf/src/base/members.dart';
 import 'package:gltf/src/errors.dart';
 import 'package:gltf/src/gltf_reader.dart';
+import 'package:gltf/src/semantics/summary.dart';
 import 'package:gltf/src/spec_refs.dart';
 import 'package:gltf/src/utils.dart';
 
@@ -29,7 +30,8 @@ class ValidationResult {
   final GltfReaderResult readerResult;
   final bool writeTimestamp;
 
-  /// Semantics mode adds `specRef` to KHR_character-family issues.
+  /// Semantics mode adds `specRef` to KHR_character-family issues and a
+  /// `semantics` key with the X-1 summary.
   final bool semantics;
 
   ValidationResult(this.uri, this.context, this.readerResult,
@@ -68,6 +70,15 @@ class ValidationResult {
     map['issues'] = issuesMap;
 
     addToMapIfNotNull(map, 'info', _getGltfInfoMap());
+
+    if (semantics) {
+      map['semantics'] = semanticSummary(readerResult?.json,
+          fileName: uri?.pathSegments?.isNotEmpty == true
+              ? uri.pathSegments.last
+              : null,
+          issues: issues,
+          toolVersion: kGltfValidatorVersion);
+    }
 
     return map;
   }

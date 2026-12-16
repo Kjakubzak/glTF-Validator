@@ -107,8 +107,11 @@ Shell return code will be non-zero if at least one error was found.
 -m, --[no-]messages              Print issue messages to stderr. Otherwise, only total number of issues will be printed.
 -a, --[no-]all                   Print all issue messages to stderr. Otherwise, only errors will be printed. Implies --messages.
 -c, --config                     YAML configuration file with validation options. See docs/config-example.yaml for details.
+-s, --[no-]semantics             Add a KHR_character semantic summary (`semantics`) and spec references (`specRef`) to the report, and print a short summary to stderr. The summary describes the file only.
 -h, --threads                    The number of threads for directory validation. Set to 0 (default) for auto selection.
 ```
+
+With `-s`, the report gains a `semantics` key in the shared `khr-character-semantics/1` shape (`docs/khr-character-semantics-1.schema.json`): what the file declares for the KHR_character family and the values the spec defines as a formula of the file, such as an expression's duration `T`. The validator runs no host, so the summary says nothing about runtime behaviour. Messages for KHR_character-family issues gain `specRef`, the spec line they enforce as `<ExtensionName>:<line>` at revision `d854c22f`. Without `-s` the report is unchanged.
 
 ## Building
 

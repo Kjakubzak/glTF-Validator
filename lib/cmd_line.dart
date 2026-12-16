@@ -24,6 +24,7 @@ import 'dart:math';
 import 'package:args/args.dart';
 import 'package:gltf/gltf.dart';
 import 'package:gltf/src/errors.dart';
+import 'package:gltf/src/semantics/summary.dart';
 import 'package:gltf/src/utils.dart';
 import 'package:isolate/isolate_runner.dart';
 import 'package:isolate/load_balancer.dart';
@@ -45,6 +46,7 @@ class ValidatorOptions {
   static const String kMessages = 'messages';
   static const String kStdout = 'stdout';
   static const String kThreads = 'threads';
+  static const String kSemantics = 'semantics';
 
   static const String kConfig = 'config';
 
@@ -55,6 +57,7 @@ class ValidatorOptions {
   final bool printAll;
   final bool stdoutReport;
   final int threads;
+  final bool semantics;
 
   ValidatorOptions(
       {this.validateResources = false,
@@ -63,7 +66,8 @@ class ValidatorOptions {
       this.messages = false,
       this.printAll = false,
       this.stdoutReport = false,
-      this.threads = 0});
+      this.threads = 0,
+      this.semantics = false});
 
   factory ValidatorOptions.fromArgs(ArgResults args) => ValidatorOptions(
       validateResources: args[kValidateResources] == true,
@@ -72,7 +76,8 @@ class ValidatorOptions {
       absolutePath: args[kAbsolutePath] == true,
       printAll: args[kAll] == true,
       stdoutReport: args[kStdout] == true,
-      threads: max(int.tryParse((args[kThreads] ?? '') as String) ?? 0, 0));
+      threads: max(int.tryParse((args[kThreads] ?? '') as String) ?? 0, 0),
+      semantics: args[kSemantics] == true);
 }
 
 class ValidationTask {
@@ -220,6 +225,12 @@ Future<void> run(List<String> args) async {
         abbr: 'c',
         help: 'YAML configuration file with validation options. '
             'See docs/config-example.yaml for details.')
+    ..addFlag(ValidatorOptions.kSemantics,
+        abbr: 's',
+        help: 'Add a KHR_character semantic summary (`semantics`) and spec '
+            'references (`specRef`) to the report, and print a short '
+            'summary to stderr. The summary describes the file only.',
+        defaultsTo: false)
     ..addOption(ValidatorOptions.kThreads,
         abbr: 'h',
         help: 'The number of threads for directory validation. '
@@ -367,7 +378,8 @@ Future<bool> _processFile(ValidationTask task) async {
           : p.relative(task.filename, from: _cwd)),
       context,
       readerResult,
-      writeTimestamp: opts.writeTimestamp);
+      writeTimestamp: opts.writeTimestamp,
+      semantics: opts.semantics);
 
   if (readerResult?.gltf != null && opts.validateResources) {
     final resourcesLoader =
@@ -409,10 +421,16 @@ Future<bool> _processFile(ValidationTask task) async {
       writeIssues(hints, 'Hints');
     }
   }
+
+  final report = validationResult.toMap();
+  if (opts.semantics) {
+    sb
+      ..write(semanticsText(report['semantics'] as Map<String, Object>))
+      ..write('\n');
+  }
   errPipe.write(sb.toString());
 
-  final reportString =
-      const JsonEncoder.withIndent('    ').convert(validationResult.toMap());
+  final reportString = const JsonEncoder.withIndent('    ').convert(report);
 
   if (task.validatorOptions.stdoutReport) {
     outPipe.writeln(reportString);

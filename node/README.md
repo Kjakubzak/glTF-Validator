@@ -60,6 +60,7 @@ validator.validateBytes(new Uint8Array(asset), {
     ignoredIssues: ['UNSUPPORTED_EXTENSION'], // mute UNSUPPORTED_EXTENSION issue
     onlyIssues: ['ACCESSOR_INVALID_FLOAT'], // only consider ACCESSOR_INVALID_FLOAT an issue. Cannot be used along with ignoredIssues.
     severityOverrides: { 'ACCESSOR_INDEX_TRIANGLE_DEGENERATE': 0 }, // treat degenerate triangles as errors
+    semantics: true, // add the KHR_character semantic summary (`semantics`) and `specRef` on family issues
     externalResourceFunction: (uri) =>
         new Promise((resolve, reject) => {
             uri = path.resolve(path.dirname(fullpath), decodeURIComponent(uri));

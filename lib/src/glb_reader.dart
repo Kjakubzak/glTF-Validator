@@ -330,8 +330,9 @@ class GlbReader implements GltfReader {
 
           if (_jsonReaderResult != null) {
             _jsonReaderResult.then((result) {
-              _completer.complete(
-                  GltfReaderResult(mimeType, result?.gltf, _binaryBuffer));
+              _completer.complete(GltfReaderResult(
+                  mimeType, result?.gltf, _binaryBuffer,
+                  json: result?.json));
             }, onError: _onError);
           } else {
             _completer

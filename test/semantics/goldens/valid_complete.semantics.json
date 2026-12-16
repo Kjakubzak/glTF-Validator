@@ -1,0 +1,205 @@
+{
+ "schema": "khr-character-semantics/1",
+ "specRevision": "d854c22f",
+ "tool": "reference",
+ "file": {
+  "name": "valid_complete.gltf",
+  "sha256": "8fa06d97191b26d082bfcee7c3e2b8725fd68417195ee6fa598c63870e9c3f49"
+ },
+ "designation": {
+  "layer": "file",
+  "pointer": "/extensionsUsed",
+  "listed": true,
+  "required": false,
+  "legacyObject": false
+ },
+ "extensions": {
+  "layer": "file",
+  "used": [
+   "KHR_animation_pointer",
+   "KHR_character",
+   "KHR_character_expression",
+   "KHR_character_expression_joint",
+   "KHR_character_expression_mapping",
+   "KHR_character_expression_suppression",
+   "KHR_character_expression_morphtarget",
+   "KHR_character_expression_texture_transform",
+   "KHR_character_reference_pose",
+   "KHR_character_skeleton_mapping",
+   "KHR_mesh_primitive_visibility_hint",
+   "KHR_node_camera_hint",
+   "KHR_node_lookat_target",
+   "KHR_node_visibility_hint",
+   "KHR_texture_transform"
+  ],
+  "required": []
+ },
+ "animations": {
+  "layer": "file",
+  "total": 2,
+  "expression": [
+   0
+  ],
+  "referencePose": [
+   1
+  ],
+  "other": [],
+  "otherNames": []
+ },
+ "expressions": {
+  "layer": "file",
+  "count": 1,
+  "items": [
+   {
+    "index": 0,
+    "name": "customSmile",
+    "animation": 0,
+    "kinds": [
+     "morphtarget",
+     "joint",
+     "texture_transform"
+    ],
+    "channels": {
+     "morphtarget": [
+      1
+     ],
+     "joint": [
+      0
+     ],
+     "texture_transform": [
+      2
+     ]
+    },
+    "suppressions": [
+     {
+      "target": 0,
+      "type": "CUSTOM_soft_block",
+      "amount": 0.5,
+      "threshold": 0.25
+     }
+    ],
+    "pointer": "/extensions/KHR_character_expression/expressions/0",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   }
+  ]
+ },
+ "expressionMappings": {
+  "layer": "file",
+  "items": [
+   {
+    "set": "https://example.com/expressions/v1",
+    "pointer": "/extensions/KHR_character_expression_mapping/expressionSetMappings/https://example.com/expressions/v1",
+    "inputs": [
+     {
+      "name": "Smile",
+      "sources": [
+       {
+        "expression": 0,
+        "weight": 1.0
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "skeletonMappings": {
+  "layer": "file",
+  "items": [
+   {
+    "set": "https://example.com/skeleton/v1",
+    "pointer": "/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/https://example.com/skeleton/v1",
+    "roles": [
+     {
+      "role": "joint",
+      "node": 1,
+      "nodeName": "Joint"
+     }
+    ]
+   }
+  ]
+ },
+ "referencePoses": {
+  "layer": "file",
+  "items": [
+   {
+    "animation": 1,
+    "name": null,
+    "poseType": "CUSTOM_neutral",
+    "targetNodes": 1,
+    "pointer": "/animations/1/extensions/KHR_character_reference_pose"
+   }
+  ]
+ },
+ "cameraHints": {
+  "layer": "file",
+  "items": [
+   {
+    "node": 0,
+    "nodeName": "Root",
+    "role": "CUSTOM_portrait",
+    "camera": null,
+    "targetNode": 1,
+    "label": "Portrait",
+    "displayName": "Portrait",
+    "nodeCamera": null,
+    "projection": null,
+    "pointer": "/nodes/0/extensions/KHR_node_camera_hint"
+   }
+  ]
+ },
+ "lookAtMarkers": {
+  "layer": "file",
+  "items": [
+   {
+    "node": 1,
+    "nodeName": "Joint",
+    "pointer": "/nodes/1/extensions/KHR_node_lookat_target",
+    "hint": "CUSTOM_focus"
+   }
+  ]
+ },
+ "nodeVisibilityHints": {
+  "layer": "file",
+  "items": [
+   {
+    "node": 2,
+    "nodeName": "Mesh",
+    "roles": [
+     "third_person",
+     "CUSTOM_view"
+    ],
+    "label": "Custom view",
+    "displayName": "Custom view",
+    "pointer": "/nodes/2/extensions/KHR_node_visibility_hint"
+   }
+  ]
+ },
+ "primitiveVisibilityHints": {
+  "layer": "file",
+  "items": [
+   {
+    "mesh": 0,
+    "primitive": 0,
+    "roles": [
+     "CUSTOM_primitive_view"
+    ],
+    "label": "Custom primitive view",
+    "displayName": "Custom primitive view",
+    "pointer": "/meshes/0/primitives/0/extensions/KHR_mesh_primitive_visibility_hint"
+   }
+  ]
+ },
+ "derived": [],
+ "policy": [],
+ "notes": [
+  {
+   "text": "How expression results combine with other writers is left to the host",
+   "specRef": "KHR_character_expression:205"
+  }
+ ],
+ "issues": []
+}

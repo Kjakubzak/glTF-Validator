@@ -134,6 +134,10 @@
                 "truncated"
             ]
         },
+        "semantics": {
+            "description": "KHR_character semantic summary of the file. Present only in semantics mode (`-s`).",
+            "$ref": "khr-character-semantics-1.schema.json"
+        },
         "info": {
             "type": "object",
             "description": "An object containing various metrics about the validated asset. May be undefined for invalid inputs.",

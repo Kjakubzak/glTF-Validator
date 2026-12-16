@@ -69,6 +69,8 @@ abstract class _JSValidationOptions {
 
   external bool get writeTimestamp;
 
+  external bool get semantics;
+
   external int get maxIssues;
 
   external List get ignoredIssues;
@@ -184,6 +186,10 @@ Future<Map<String, Object>> _validateResourcesAndGetReport(
     if (options.writeTimestamp != null && options.writeTimestamp is! bool) {
       throw ArgumentError('options.writeTimestamp: Value must be a boolean.');
     }
+
+    if (options.semantics != null && options.semantics is! bool) {
+      throw ArgumentError('options.semantics: Value must be a boolean.');
+    }
   }
 
   if (result?.gltf != null) {
@@ -192,7 +198,8 @@ Future<Map<String, Object>> _validateResourcesAndGetReport(
     await loader.load();
   }
   return ValidationResult(uri, context, result,
-          writeTimestamp: options?.writeTimestamp ?? true)
+          writeTimestamp: options?.writeTimestamp ?? true,
+          semantics: options?.semantics ?? false)
       .toMap();
 }
 

@@ -9,6 +9,7 @@ import 'dart:mirrors';
 
 import 'package:gltf/gltf.dart';
 import 'package:gltf/src/errors.dart';
+import 'package:gltf/src/semantics/summary.dart';
 import 'package:gltf/src/spec_refs.dart';
 import 'package:test/test.dart';
 
@@ -102,6 +103,7 @@ void main() {
         ...khrFamilySpecRefs.values,
         ...prohibitedRequiredSpecRefs.values,
         ...khrFamilySpecRefOverrides.map((o) => o.ref),
+        ...hostDefinedNotes.values,
       ];
       for (final ref in all) {
         final lines =
