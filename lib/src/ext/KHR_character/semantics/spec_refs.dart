@@ -6,14 +6,14 @@
 /// to one revision of the specification. Each quote is a verbatim excerpt of
 /// the cited line; `test/semantics/spec_ref_test.dart` checks it against the
 /// spec when `KHR_SPEC_DIR` is set.
-library gltf.spec_refs;
+library gltf.khr_character.semantics.spec_refs;
 
 import 'package:gltf/src/errors.dart';
 
-const String kSpecRevision = 'd854c22f';
-const String kSpecCommit = 'd854c22fd66fab9140190823277fe36c91b4573f';
-const String kSpecBaseUrl = 'https://github.com/Kjakubzak/glTF/blob/'
-    '$kSpecCommit/extensions/2.0/Khronos/';
+const String kCharacterSpecRevision = 'd854c22f';
+const String kCharacterSpecCommit = 'd854c22fd66fab9140190823277fe36c91b4573f';
+const String kCharacterSpecBaseUrl = 'https://github.com/Kjakubzak/glTF/blob/'
+    '$kCharacterSpecCommit/extensions/2.0/Khronos/';
 
 const List<String> khrFamilyExtensions = [
   'KHR_character',
@@ -124,7 +124,7 @@ const Map<String, SpecRef> prohibitedRequiredSpecRefs = {
 
 /// Returns the full [SpecRef] for [issue], or `null` for issues outside the
 /// KHR_character family.
-SpecRef specRefEntryFor(Issue issue) {
+SpecRef characterSpecRefEntryFor(Issue issue) {
   final code = issue.type.code;
   if (code == SemanticError.prohibitedExtensionRequired.code) {
     return issue.args.isEmpty
@@ -142,11 +142,11 @@ SpecRef specRefEntryFor(Issue issue) {
 
 /// Returns `<ExtensionName>:<line>` for [issue], or `null` for issues outside
 /// the KHR_character family.
-String specRefFor(Issue issue) => specRefEntryFor(issue)?.ref;
+String characterSpecRefFor(Issue issue) => characterSpecRefEntryFor(issue)?.ref;
 
 /// Returns the pinned URL of a `<ExtensionName>:<line>` reference.
-String specRefUrl(String ref) {
+String characterSpecRefUrl(String ref) {
   final colon = ref.lastIndexOf(':');
-  return '$kSpecBaseUrl${ref.substring(0, colon)}/README.md'
+  return '$kCharacterSpecBaseUrl${ref.substring(0, colon)}/README.md'
       '#L${ref.substring(colon + 1)}';
 }

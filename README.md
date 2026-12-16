@@ -113,6 +113,29 @@ Shell return code will be non-zero if at least one error was found.
 
 With `-s`, the report gains a `semantics` key in the shared `khr-character-semantics/1` shape (`docs/khr-character-semantics-1.schema.json`): what the file declares for the KHR_character family and the values the spec defines as a formula of the file, such as an expression's duration `T`. The validator runs no host, so the summary says nothing about runtime behaviour. Messages for KHR_character-family issues gain `specRef`, the spec line they enforce as `<ExtensionName>:<line>` at revision `d854c22f`. Without `-s` the report is unchanged.
 
+#### KHR_character semantics from Dart
+
+The same summary is available without the command line through `package:gltf/khr_character_semantics.dart`:
+
+```dart
+import 'dart:io';
+
+import 'package:gltf/gltf.dart';
+import 'package:gltf/khr_character_semantics.dart';
+
+Future<void> main() async {
+  const path = 'character.glb';
+  final reader = GltfReader.filename(File(path).openRead(), path);
+  final result = await reader.read();
+  // Load resources first if the summary should include resource issues.
+  final semantics =
+      buildCharacterSemantics(result, reader.context, fileName: 'character.glb');
+  stdout.write(characterSemanticsText(semantics));
+}
+```
+
+`ValidationResult(..., semantics: true)` adds the same `semantics` key and `specRef` fields to `toMap()`. `buildCharacterSemanticsFromJson` takes the decoded glTF JSON directly, `characterSpecRefFor(issue)` returns an issue's `specRef`, and `characterSpecRefUrl(ref)` turns a `specRef` into a link to the pinned spec revision.
+
 ## Building
 
 ### Prerequisites

@@ -24,7 +24,7 @@ import 'dart:math';
 import 'package:args/args.dart';
 import 'package:gltf/gltf.dart';
 import 'package:gltf/src/errors.dart';
-import 'package:gltf/src/semantics/summary.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/summary.dart';
 import 'package:gltf/src/utils.dart';
 import 'package:isolate/isolate_runner.dart';
 import 'package:isolate/load_balancer.dart';
@@ -425,7 +425,8 @@ Future<bool> _processFile(ValidationTask task) async {
   final report = validationResult.toMap();
   if (opts.semantics) {
     sb
-      ..write(semanticsText(report['semantics'] as Map<String, Object>))
+      ..write(
+          characterSemanticsText(report['semantics'] as Map<String, Object>))
       ..write('\n');
   }
   errPipe.write(sb.toString());

@@ -9,8 +9,8 @@ import 'dart:mirrors';
 
 import 'package:gltf/gltf.dart';
 import 'package:gltf/src/errors.dart';
-import 'package:gltf/src/semantics/summary.dart';
-import 'package:gltf/src/spec_refs.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/spec_refs.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/summary.dart';
 import 'package:test/test.dart';
 
 const _familyCodePrefixes = ['KHR_CHARACTER_', 'KHR_NODE_CAMERA_HINT_'];
@@ -79,8 +79,8 @@ void main() {
     });
 
     test('uses <ExtensionName>:<line> pinned to d854c22f', () {
-      expect(kSpecRevision, 'd854c22f');
-      expect(kSpecCommit, startsWith(kSpecRevision));
+      expect(kCharacterSpecRevision, 'd854c22f');
+      expect(kCharacterSpecCommit, startsWith(kCharacterSpecRevision));
       final all = [
         ...khrFamilySpecRefs.values,
         ...prohibitedRequiredSpecRefs.values,
@@ -91,8 +91,8 @@ void main() {
         expect(khrFamilyExtensions, contains(ref.extension));
         expect(ref.quote, isNotEmpty);
         expect(
-            specRefUrl(ref.ref),
-            'https://github.com/Kjakubzak/glTF/blob/$kSpecCommit/extensions/'
+            characterSpecRefUrl(ref.ref),
+            'https://github.com/Kjakubzak/glTF/blob/$kCharacterSpecCommit/extensions/'
             '2.0/Khronos/${ref.extension}/README.md#L${ref.line}');
       }
     });
@@ -153,10 +153,11 @@ void main() {
       const base = '/extensions/KHR_character_expression/expressions/0'
           '/extensions';
       expect(
-          specRefFor(issue('$base/KHR_character_expression_joint/channels/0')),
+          characterSpecRefFor(
+              issue('$base/KHR_character_expression_joint/channels/0')),
           'KHR_character_expression_joint:75');
       expect(
-          specRefFor(
+          characterSpecRefFor(
               issue('$base/KHR_character_expression_morphtarget/channels/0')),
           'KHR_character_expression_morphtarget:75');
     });
@@ -165,7 +166,7 @@ void main() {
       final issue = Issue(SemanticError.prohibitedExtensionRequired,
           const <Object>['EXT_other'],
           pointer: '/extensionsRequired/0');
-      expect(specRefFor(issue), isNull);
+      expect(characterSpecRefFor(issue), isNull);
     });
   });
 }

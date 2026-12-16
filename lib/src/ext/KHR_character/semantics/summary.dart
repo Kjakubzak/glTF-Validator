@@ -10,12 +10,14 @@
 /// (`x1_summary.py`, vendored goldens in `test/semantics/goldens`) key for
 /// key, so every tool's output can be compared with the same goldens. The
 /// validator runs no host, so `derived` and `policy` stay empty.
-library gltf.semantics.summary;
+library gltf.khr_character.semantics.summary;
 
 import 'package:gltf/src/errors.dart';
-import 'package:gltf/src/spec_refs.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/spec_refs.dart';
+import 'package:gltf/src/gltf_reader.dart';
+import 'package:gltf/src/version.dart';
 
-const String kSemanticsSchema = 'khr-character-semantics/1';
+const String kCharacterSemanticsSchema = 'khr-character-semantics/1';
 
 const _expr = 'KHR_character_expression';
 const _kinds = ['morphtarget', 'joint', 'texture_transform'];
@@ -107,7 +109,7 @@ String _severity(Severity s) =>
     const ['error', 'warning', 'info', 'hint'][s.index];
 
 bool _isFamilyIssue(Issue issue) {
-  if (specRefFor(issue) != null) {
+  if (characterSpecRefFor(issue) != null) {
     return true;
   }
   final pointer = issue.pointer ?? '';
@@ -121,17 +123,27 @@ Map<String, Object> _issue(Issue issue) {
     if (issue.pointer != null) 'pointer': issue.pointer,
     'message': issue.message,
   };
-  final ref = specRefFor(issue);
+  final ref = characterSpecRefFor(issue);
   if (ref != null) {
     map['specRef'] = ref;
   }
   return map;
 }
 
+/// Builds the X-1 summary for an asset read by [GltfReader]. Call it after
+/// validation (and resource loading, if any) so that [context] holds every
+/// issue. [fileName] should be a file name, never a path.
+Map<String, Object> buildCharacterSemantics(
+        GltfReaderResult result, Context context, {String fileName}) =>
+    buildCharacterSemanticsFromJson(result?.json,
+        fileName: fileName, issues: context?.issues ?? const <Issue>[]);
+
 /// Builds the X-1 summary from the asset's verbatim JSON. [issues] are the
 /// validator's issues; KHR_character-family ones are copied with `specRef`.
-Map<String, Object> semanticSummary(Map<String, Object> gltf,
-    {String fileName, Iterable<Issue> issues = const [], String toolVersion}) {
+Map<String, Object> buildCharacterSemanticsFromJson(Map<String, Object> gltf,
+    {String fileName,
+    Iterable<Issue> issues = const [],
+    String toolVersion = packageVersion}) {
   final root = gltf ?? const <String, Object>{};
   final ext = _map(root['extensions']);
   final used = _list(root['extensionsUsed']);
@@ -361,8 +373,8 @@ Map<String, Object> semanticSummary(Map<String, Object> gltf,
   });
 
   return <String, Object>{
-    'schema': kSemanticsSchema,
-    'specRevision': kSpecRevision,
+    'schema': kCharacterSemanticsSchema,
+    'specRevision': kCharacterSpecRevision,
     'tool': 'validator',
     if (toolVersion != null) 'toolVersion': toolVersion,
     'file': {'name': fileName, 'sha256': null},
@@ -416,7 +428,7 @@ String _suffix(Object value, String Function(Object) format) =>
     value == null ? '' : format(value);
 
 /// A short plain-language block for stderr.
-String semanticsText(Map<String, Object> s) {
+String characterSemanticsText(Map<String, Object> s) {
   final sb = StringBuffer()
     ..writeln('KHR_character semantics (file-only: this validator runs no '
         'host; nothing here is runtime behaviour)');

@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:gltf/cmd_line.dart' as cmd_line;
 import 'package:gltf/gltf.dart';
-import 'package:gltf/src/semantics/summary.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/summary.dart';
 import 'package:test/test.dart';
 
 const _data = 'test/semantics/data';
@@ -221,7 +221,7 @@ void main() {
     test('summarises proxy', () async {
       final semantics = (await _validate('$_data/proxy.glb'))['semantics']
           as Map<String, Object>;
-      final text = semanticsText(semantics);
+      final text = characterSemanticsText(semantics);
       expect(
           text,
           allOf([
@@ -240,7 +240,7 @@ void main() {
       final semantics = (await _validateMap(_defaultViewAsset()))['semantics']
           as Map<String, Object>;
       expect(
-          semanticsText(semantics),
+          characterSemanticsText(semantics),
           contains('Camera hints: node 0 default_view (SHOULD; automatic '
               'choice only), node 1 portrait -> node 0.'));
     });
@@ -250,7 +250,7 @@ void main() {
               'test/ext/KHR_character/data/valid_complete.gltf'))['semantics']
           as Map<String, Object>;
       expect(
-          semanticsText(semantics),
+          characterSemanticsText(semantics),
           contains('Expressions: 1 (morphtarget+joint+texture_transform 1); '
               '1 suppression on 1 entry.'));
     });

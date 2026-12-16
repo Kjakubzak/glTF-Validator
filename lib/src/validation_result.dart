@@ -19,9 +19,9 @@ import 'dart:math';
 import 'package:gltf/gltf.dart' show kGltfValidatorVersion;
 import 'package:gltf/src/base/members.dart';
 import 'package:gltf/src/errors.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/spec_refs.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/summary.dart';
 import 'package:gltf/src/gltf_reader.dart';
-import 'package:gltf/src/semantics/summary.dart';
-import 'package:gltf/src/spec_refs.dart';
 import 'package:gltf/src/utils.dart';
 
 class ValidationResult {
@@ -55,7 +55,7 @@ class ValidationResult {
       ++numIssues[issue.severity.index];
       final map = issue.toMap();
       if (semantics) {
-        addToMapIfNotNull(map, 'specRef', specRefFor(issue));
+        addToMapIfNotNull(map, 'specRef', characterSpecRefFor(issue));
       }
       return map;
     }, growable: false);
@@ -72,12 +72,10 @@ class ValidationResult {
     addToMapIfNotNull(map, 'info', _getGltfInfoMap());
 
     if (semantics) {
-      map['semantics'] = semanticSummary(readerResult?.json,
+      map['semantics'] = buildCharacterSemantics(readerResult, context,
           fileName: uri?.pathSegments?.isNotEmpty == true
               ? uri.pathSegments.last
-              : null,
-          issues: issues,
-          toolVersion: kGltfValidatorVersion);
+              : null);
     }
 
     return map;
