@@ -198,6 +198,21 @@ void main() {
       expect(err.toString(), contains('HTML report: report.html'));
     });
 
+    test('keeps the JSON and fails cleanly when the HTML cannot be written',
+        () async {
+      final target = '${tmp.path}/missing/dir/report.html';
+      await cmd_line
+          .run(['-o', '--html', target, 'test/semantics/data/SC-Body.glb']);
+      final code = exitCode;
+      exitCode = 0;
+      expect(jsonDecode(out.toString()), contains('semantics'));
+      expect(
+          err.toString(), contains('Cannot write the HTML report report.html'));
+      expect(err.toString(), isNot(contains(tmp.path)));
+      expect(code, isNot(0));
+      expect(tmp.listSync(), isEmpty);
+    });
+
     test('is refused for directory input', () async {
       await cmd_line.run(['--html', '${tmp.path}/x.html', 'test/semantics']);
       expect(err.toString(), contains('--html cannot be used with directory'));

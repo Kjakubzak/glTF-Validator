@@ -449,17 +449,24 @@ Future<bool> _processFile(ValidationTask task) async {
 
   final reportString = const JsonEncoder.withIndent('    ').convert(report);
 
-  if (opts.html != null) {
-    await File(opts.html)
-        .writeAsString(renderSemanticReportHtml(report), flush: true);
-    errPipe.write('HTML report: ${p.basename(opts.html)}\n');
-  }
-
   if (task.validatorOptions.stdoutReport) {
     outPipe.writeln(reportString);
   } else {
     await File('${task.filename}.report.json')
         .writeAsString(reportString, flush: true);
+  }
+
+  if (opts.html != null) {
+    final name = p.basename(opts.html);
+    try {
+      await File(opts.html)
+          .writeAsString(renderSemanticReportHtml(report), flush: true);
+    } on FileSystemException catch (e) {
+      errPipe.write('Cannot write the HTML report $name: '
+          '${e.osError?.message ?? e.message}\n');
+      return true;
+    }
+    errPipe.write('HTML report: $name\n');
   }
 
   return errors.isNotEmpty;
