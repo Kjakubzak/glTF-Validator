@@ -108,10 +108,19 @@ Shell return code will be non-zero if at least one error was found.
 -a, --[no-]all                   Print all issue messages to stderr. Otherwise, only errors will be printed. Implies --messages.
 -c, --config                     YAML configuration file with validation options. See docs/config-example.yaml for details.
 -s, --[no-]semantics             Add a KHR_character semantic summary (`semantics`) and spec references (`specRef`) to the report, and print a short summary to stderr. The summary describes the file only.
+    --html=<file>                Also write the KHR_character semantic report as one offline HTML page to <file>. Implies --semantics. This option cannot be used with directory input.
 -h, --threads                    The number of threads for directory validation. Set to 0 (default) for auto selection.
 ```
 
 With `-s`, the report gains a `semantics` key in the shared `khr-character-semantics/1` shape (`docs/khr-character-semantics-1.schema.json`): what the file declares for the KHR_character family and the values the spec defines as a formula of the file, such as an expression's duration `T`. The validator runs no host, so the summary says nothing about runtime behaviour. Messages for KHR_character-family issues gain `specRef`, the spec line they enforce as `<ExtensionName>:<line>` at revision `d854c22f`. Without `-s` the report is unchanged.
+
+`--html <file>` also writes the summary and the issues as one self-contained HTML page: no network access, inline CSS and JavaScript, and links only to the pinned spec lines. It shows file names only. The page is rendered from `lib/src/ext/KHR_character/semantics/semantic-report.html`, a standalone template that other tools can vendor with `debug-tokens.json` (`khr-debug-tokens/1`); after editing either file, run `dart run grinder semantic-assets` to regenerate the embedded copy.
+
+In the drag-and-drop web tool, tick **Add the KHR_character semantic report** before choosing a file: the JSON report then includes `semantics`, and a link opens the same HTML page. The npm package takes `semantics: true` (see `node/README.md`).
+
+```text
+dart run bin/gltf_validator.dart -s --html character.report.html character.glb
+```
 
 #### KHR_character semantics from Dart
 
@@ -134,7 +143,7 @@ Future<void> main() async {
 }
 ```
 
-`ValidationResult(..., semantics: true)` adds the same `semantics` key and `specRef` fields to `toMap()`. `buildCharacterSemanticsFromJson` takes the decoded glTF JSON directly, `characterSpecRefFor(issue)` returns an issue's `specRef`, and `characterSpecRefUrl(ref)` turns a `specRef` into a link to the pinned spec revision.
+`ValidationResult(..., semantics: true)` adds the same `semantics` key and `specRef` fields to `toMap()`. `buildCharacterSemanticsFromJson` takes the decoded glTF JSON directly, `characterSpecRefFor(issue)` returns an issue's `specRef`, and `characterSpecRefUrl(ref)` turns a `specRef` into a link to the pinned spec revision, and `renderSemanticReportHtml(report)` returns the HTML page for a report map from `ValidationResult(..., semantics: true).toMap()` or for a bare summary.
 
 ## Building
 

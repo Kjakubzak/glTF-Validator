@@ -12,6 +12,9 @@ import 'dart:convert';
 import 'dart:html'
     show
         querySelector,
+        AnchorElement,
+        Blob,
+        CheckboxInputElement,
         DataTransferItemList,
         DirectoryEntry,
         Entry,
@@ -19,12 +22,14 @@ import 'dart:html'
         File,
         FileEntry,
         FileReader,
+        Url,
         window;
 import 'dart:js';
 import 'dart:math';
 
 import 'dart:typed_data';
 import 'package:gltf/gltf.dart';
+import 'package:gltf/khr_character_semantics.dart';
 import 'package:gltf/src/utils.dart';
 
 const _kChunkSize = 1024 * 1024;
@@ -39,6 +44,9 @@ final _inputLink = querySelector('#inputLink');
 final _fileWarning = querySelector('#fileWarning');
 final _truncatedWarning = querySelector('#truncatedWarning');
 final _validityLabel = querySelector('#validityLabel');
+final _semantics = querySelector('#semantics') as CheckboxInputElement;
+final _semanticReport = querySelector('#semanticReport') as AnchorElement;
+String _semanticReportUrl;
 
 final _isFileUri = window.location.protocol == 'file:';
 final _assetPattern = RegExp(r'^[^\/]*\.gl(?:tf|b)$', caseSensitive: false);
@@ -94,6 +102,11 @@ void main() {
 
 void _preValidate() {
   _output.text = '';
+  _semanticReport.style.display = 'none';
+  if (_semanticReportUrl != null) {
+    Url.revokeObjectUrl(_semanticReportUrl);
+    _semanticReportUrl = null;
+  }
   _fileWarning.style.display = 'none';
   _truncatedWarning.style.display = 'none';
   _validityLabel.text = 'Validating...';
@@ -216,15 +229,26 @@ Future<ValidationResult> _doValidate(Map<String, File> files) async {
 
     await resourcesLoader.load();
   }
-  final validationResult =
-      ValidationResult(Uri.parse(assetFilename), context, readerResult);
+  final validationResult = ValidationResult(
+      Uri.parse(assetFilename), context, readerResult,
+      semantics: _semantics.checked);
 
   _sw.stop();
   print('Validation: ${_sw.elapsedMilliseconds}ms.');
   _sw
     ..reset()
     ..start();
-  _writeMap(validationResult.toMap());
+  final report = validationResult.toMap();
+  _writeMap(report);
+  if (validationResult.semantics) {
+    _semanticReportUrl = Url.createObjectUrlFromBlob(
+        Blob(<String>[renderSemanticReportHtml(report)], 'text/html'));
+    _semanticReport
+      // A blob URL of the page rendered above, never file data.
+      // ignore: unsafe_html
+      ..href = _semanticReportUrl
+      ..style.display = 'inline';
+  }
   _sw.stop();
   print('Writing report: ${_sw.elapsedMilliseconds}ms.');
 

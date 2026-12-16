@@ -24,6 +24,7 @@ import 'dart:math';
 import 'package:args/args.dart';
 import 'package:gltf/gltf.dart';
 import 'package:gltf/src/errors.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/html_report.dart';
 import 'package:gltf/src/ext/KHR_character/semantics/summary.dart';
 import 'package:gltf/src/utils.dart';
 import 'package:isolate/isolate_runner.dart';
@@ -47,6 +48,7 @@ class ValidatorOptions {
   static const String kStdout = 'stdout';
   static const String kThreads = 'threads';
   static const String kSemantics = 'semantics';
+  static const String kHtml = 'html';
 
   static const String kConfig = 'config';
 
@@ -58,6 +60,7 @@ class ValidatorOptions {
   final bool stdoutReport;
   final int threads;
   final bool semantics;
+  final String html;
 
   ValidatorOptions(
       {this.validateResources = false,
@@ -67,7 +70,8 @@ class ValidatorOptions {
       this.printAll = false,
       this.stdoutReport = false,
       this.threads = 0,
-      this.semantics = false});
+      this.semantics = false,
+      this.html});
 
   factory ValidatorOptions.fromArgs(ArgResults args) => ValidatorOptions(
       validateResources: args[kValidateResources] == true,
@@ -77,7 +81,8 @@ class ValidatorOptions {
       printAll: args[kAll] == true,
       stdoutReport: args[kStdout] == true,
       threads: max(int.tryParse((args[kThreads] ?? '') as String) ?? 0, 0),
-      semantics: args[kSemantics] == true);
+      semantics: args[kSemantics] == true || args[kHtml] != null,
+      html: args[kHtml] as String);
 }
 
 class ValidationTask {
@@ -231,6 +236,11 @@ Future<void> run(List<String> args) async {
             'references (`specRef`) to the report, and print a short '
             'summary to stderr. The summary describes the file only.',
         defaultsTo: false)
+    ..addOption(ValidatorOptions.kHtml,
+        valueHelp: 'file',
+        help: 'Also write the KHR_character semantic report as one offline '
+            'HTML page to <file>. Implies --semantics. '
+            'This option cannot be used with directory input.')
     ..addOption(ValidatorOptions.kThreads,
         abbr: 'h',
         help: 'The number of threads for directory validation. '
@@ -273,6 +283,12 @@ Future<void> run(List<String> args) async {
     if (validatorOptions.stdoutReport) {
       errPipe.write('Directory input cannot be used with '
           '--${ValidatorOptions.kStdout}.\n\n');
+      exitCode = kErrorCode;
+      return;
+    }
+    if (validatorOptions.html != null) {
+      errPipe.write('--${ValidatorOptions.kHtml} cannot be used with '
+          'directory input.\n\n');
       exitCode = kErrorCode;
       return;
     }
@@ -432,6 +448,12 @@ Future<bool> _processFile(ValidationTask task) async {
   errPipe.write(sb.toString());
 
   final reportString = const JsonEncoder.withIndent('    ').convert(report);
+
+  if (opts.html != null) {
+    await File(opts.html)
+        .writeAsString(renderSemanticReportHtml(report), flush: true);
+    errPipe.write('HTML report: ${p.basename(opts.html)}\n');
+  }
 
   if (task.validatorOptions.stdoutReport) {
     outPipe.writeln(reportString);
