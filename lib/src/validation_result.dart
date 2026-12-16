@@ -20,6 +20,7 @@ import 'package:gltf/gltf.dart' show kGltfValidatorVersion;
 import 'package:gltf/src/base/members.dart';
 import 'package:gltf/src/errors.dart';
 import 'package:gltf/src/gltf_reader.dart';
+import 'package:gltf/src/spec_refs.dart';
 import 'package:gltf/src/utils.dart';
 
 class ValidationResult {
@@ -28,8 +29,11 @@ class ValidationResult {
   final GltfReaderResult readerResult;
   final bool writeTimestamp;
 
+  /// Semantics mode adds `specRef` to KHR_character-family issues.
+  final bool semantics;
+
   ValidationResult(this.uri, this.context, this.readerResult,
-      {this.writeTimestamp = true});
+      {this.writeTimestamp = true, this.semantics = false});
 
   Map<String, Object> toMap() {
     final map = <String, Object>{
@@ -47,7 +51,11 @@ class ValidationResult {
     final messages = List<Map<String, Object>>.generate(issues.length, (i) {
       final issue = issues[i];
       ++numIssues[issue.severity.index];
-      return issue.toMap();
+      final map = issue.toMap();
+      if (semantics) {
+        addToMapIfNotNull(map, 'specRef', specRefFor(issue));
+      }
+      return map;
     }, growable: false);
 
     issuesMap['numErrors'] = numIssues[Severity.Error.index];

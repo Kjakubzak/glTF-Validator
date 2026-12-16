@@ -94,6 +94,11 @@
                             },
                             "message": {
                                 "type": "string"
+                            },
+                            "specRef": {
+                                "description": "Spec line for a KHR_character-family issue, as `<ExtensionName>:<line>` at the revision in `semantics.specRevision`. Present only in semantics mode.",
+                                "type": "string",
+                                "pattern": "^KHR_[A-Za-z_]+:[1-9][0-9]*$"
                             }
                         },
                         "required": [
