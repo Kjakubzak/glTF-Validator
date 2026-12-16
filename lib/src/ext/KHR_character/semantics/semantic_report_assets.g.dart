@@ -177,8 +177,7 @@ td.name { font-weight: 550; }
   border-radius: 6px; padding: 6px 10px; font: inherit;
 }
 .toolbar .hint { color: var(--muted); font-size: 12px; }
-.edge { white-space: nowrap; }
-.edge + .edge::before { content: ", "; color: var(--muted); }
+.edge { display: block; white-space: normal; min-width: 14em; }
 
 /* Suppression graph */
 .graph svg { display: block; max-width: 100%; height: auto; }
@@ -193,6 +192,7 @@ td.name { font-weight: 550; }
 /* Mapping matrix */
 table.matrix { width: auto; }
 table.matrix th.col { writing-mode: vertical-rl; transform: rotate(180deg); text-transform: none; letter-spacing: 0; font-weight: 500; padding: 8px 4px; vertical-align: bottom; }
+table.matrix th.col .colname { display: inline-block; max-inline-size: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.matrix td.cell { text-align: center; min-width: 34px; font-variant-numeric: tabular-nums; font-size: 11.5px; padding: 4px; }
 table.matrix td.cell.on { color: #FFFFFF; }
 table.matrix td.cell.off { color: transparent; }
@@ -450,11 +450,20 @@ noscript { display: block; padding: 24px; }
   var issues = report
     ? arr(obj(report.issues).messages).map(function (m) {
         return { code: m.code, severity: typeof m.severity === "number" ? SEV[m.severity] : m.severity,
+          defaultSeverity: typeof m.defaultSeverity === "number" ? SEV[m.defaultSeverity] : m.defaultSeverity,
           pointer: m.pointer, offset: m.offset, message: m.message, specRef: m.specRef };
       })
     : arr(sem.issues);
-  var counts = { error: 0, warning: 0, info: 0, hint: 0 };
-  issues.forEach(function (i) { if (counts[i.severity] !== undefined) { counts[i.severity]++; } });
+  // Red means the file breaks a spec MUST: an Error by default, not one a
+  // configuration override raised to Error.
+  function isSpecError(i) {
+    return i.severity === "error" && (i.defaultSeverity === undefined || i.defaultSeverity === "error");
+  }
+  var counts = { error: 0, warning: 0, info: 0, hint: 0, raised: 0 };
+  issues.forEach(function (i) {
+    if (i.severity === "error" && !isSpecError(i)) { counts.raised++; }
+    else if (counts[i.severity] !== undefined) { counts[i.severity]++; }
+  });
 
   /* 1. Header card */
   (function () {
@@ -468,7 +477,8 @@ noscript { display: block; padding: 24px; }
         counts.error > 0
           ? h("div", { "class": "big" }, chip("violation", "✖ " + plural(counts.error, "error"), "The file breaks a spec MUST"))
           : h("div", { "class": "big valid" }, report ? "No errors" : "Not validated"),
-        report ? h("div", { "class": "counts" }, plural(counts.warning, "warning") + " · " + plural(counts.info, "info", "infos") + " · " + plural(counts.hint, "hint")) : null));
+        report ? h("div", { "class": "counts" }, plural(counts.warning, "warning") + " · " + plural(counts.info, "info", "infos") + " · " + plural(counts.hint, "hint") +
+          (counts.raised ? " · " + plural(counts.raised, "error") + " raised by configuration" : "")) : null));
     var a = obj(sem.animations);
     function fact(k, v) { return h("div", { "class": "fact" }, h("div", { "class": "k" }, k), h("div", { "class": "v" }, v)); }
     var facts = h("div", { "class": "facts" },
@@ -497,7 +507,12 @@ noscript { display: block; padding: 24px; }
     var d = obj(sem.designation);
     var ext = obj(sem.extensions);
     var family = arr(data.familyExtensions);
-    var hintsNotRequired = ["KHR_node_camera_hint", "KHR_node_visibility_hint", "KHR_mesh_primitive_visibility_hint"];
+    var NOT_REQUIRED_REFS = {
+      KHR_node_camera_hint: "KHR_node_camera_hint:31",
+      KHR_node_visibility_hint: "KHR_node_visibility_hint:34",
+      KHR_mesh_primitive_visibility_hint: "KHR_mesh_primitive_visibility_hint:32"
+    };
+    var hintsNotRequired = Object.keys(NOT_REQUIRED_REFS);
     function extChip(name) {
       var isFamily = family.indexOf(name) !== -1 || /^KHR_(character|node_camera_hint|node_lookat_target|node_visibility_hint|mesh_primitive_visibility_hint)/.test(name);
       return h("span", { "class": "chip ext" + (isFamily ? " family" : "") }, str(name));
@@ -514,7 +529,7 @@ noscript { display: block; padding: 24px; }
     });
     var requiredChips = arr(ext.required).map(function (n) {
       if (hintsNotRequired.indexOf(n) !== -1) {
-        return h("span", { "class": "chips" }, extChip(n), chip("violation", "✖ SPEC must not be required"));
+        return h("span", { "class": "chips" }, extChip(n), chip("violation", "✖ SPEC must not be required"), specLink(NOT_REQUIRED_REFS[n]));
       }
       return extChip(n);
     });
@@ -543,7 +558,7 @@ noscript { display: block; padding: 24px; }
     ];
     heading("animations", plural(total, "animation"));
     if (!total) { emptyNote("animations", "The file has no animations."); return; }
-    var W = 1000, H = 40, gap = 2, minW = 14;
+    var W = 1000, H = 40, gap = 2, minW = 40;
     var nonEmpty = parts.filter(function (p) { return p.list.length; });
     var widths = nonEmpty.map(function (p) { return Math.max(minW, p.list.length / total * (W - gap * (nonEmpty.length - 1))); });
     var scale = (W - gap * (nonEmpty.length - 1)) / widths.reduce(function (x, y) { return x + y; }, 0);
@@ -558,12 +573,16 @@ noscript { display: block; padding: 24px; }
       var indices = p.list.length > 40 ? p.list.slice(0, 40).join(", ") + ", …" : p.list.join(", ");
       var g = s("g", { "class": "seg" },
         s("title", null, p.label + ": " + p.list.length + " (animations " + indices + ")"),
-        s("rect", { x: x, y: 0, width: w, height: H, rx: 4, fill: fill, "fill-opacity": p.key === "other" ? 0.55 : 1,
+        s("rect", { x: x, y: 0, width: w, height: H, rx: 4, fill: fill, "fill-opacity": p.key === "other" ? 0.85 : 1,
           stroke: p.key === "pose" ? "var(--file)" : "none", "stroke-width": 1.5 }));
-      if (w > 60) {
-        g.appendChild(s("text", { x: x + 10, y: H / 2 + 5, fill: p.key === "pose" ? "var(--text)" : "#FFFFFF",
-          "font-size": 14, "font-weight": 600, style: p.key === "pose" ? "paint-order:stroke;stroke:var(--surface);stroke-width:4px" : null },
-          String(p.list.length)));
+      var count = String(p.list.length);
+      if (p.key === "pose") {
+        // A solid backing keeps the count readable on the hatch.
+        var bw = 10 + count.length * 9;
+        g.appendChild(s("rect", { x: x + (w - bw) / 2, y: H / 2 - 10, width: bw, height: 20, rx: 10, fill: "var(--surface)", stroke: "var(--file)" }));
+        g.appendChild(s("text", { x: x + w / 2, y: H / 2 + 5, fill: "var(--text)", "font-size": 13, "font-weight": 700, "text-anchor": "middle" }, count));
+      } else if (w > 28) {
+        g.appendChild(s("text", { x: x + 10, y: H / 2 + 5, fill: "#FFFFFF", "font-size": 14, "font-weight": 600 }, count));
       }
       svg.appendChild(g);
       x += w + gap;
@@ -613,7 +632,7 @@ noscript { display: block; padding: 24px; }
       { label: "T (s)", num: true, render: function (e) { var t = obj(e.specCalc).T; return t === null || t === undefined ? absent("unknown") : h("span", { "class": "calc", title: "Spec formula T = max(last(s)); inputs: " + inputs }, fmt(t)); }, sort: function (e) { return obj(e.specCalc).T; } },
       { label: "Suppresses", render: function (e) {
           var sup = arr(e.suppressions);
-          return sup.length ? sup.map(function (x) { return h("span", { "class": "edge" }, "→ " + exprLabel(x.target) + " (" + edgeText(x) + ")"); }) : absent();
+          return sup.length ? sup.map(function (x) { return h("span", { "class": "edge" }, "→ " + exprLabel(x.target) + " (" + edgeText(x, e.index) + ")"); }) : absent();
         }, sort: function (e) { return arr(e.suppressions).length; } }
     ];
     var wrap = table(cols, rows, { sortable: true });
@@ -633,12 +652,20 @@ noscript { display: block; padding: 24px; }
       h("span", { "class": "hint" }, fileChip(), " entries  ", calcChip(inputs), " T")), wrap);
   })();
 
-  function edgeText(x) {
+  // Wording per type: KHR_character_expression_suppression:94 (blend),
+  // KHR_character_expression_suppression:116 and
+  // KHR_character_expression_suppression:120 (custom).
+  function edgeText(x, source) {
     var type = x.type === undefined ? "blend" : str(x.type);
     var amount = x.amount === undefined ? "1" : fmt(x.amount);
-    var t = type + " " + amount;
-    if (x.threshold !== undefined) { t += type === "blend" ? " (threshold ignored)" : " when u > " + fmt(x.threshold); }
-    return t;
+    if (type === "blend") {
+      return "blend " + amount + (x.threshold !== undefined ? " (threshold ignored)" : "");
+    }
+    if (type === "block") {
+      return "block " + amount + " when u[#" + str(source) + "] > " +
+        (x.threshold === undefined ? "0 (default 0)" : fmt(x.threshold));
+    }
+    return "custom " + type + ": contributes 0 unless a supported companion defines it";
   }
 
   /* 5. Suppression graph */
@@ -653,7 +680,7 @@ noscript { display: block; padding: 24px; }
     var targets = uniq(edges.map(function (e) { return e.to; }));
     edges.sort(function (a, b) { return a.from - b.from || a.to - b.to; });
     // Each edge gets its own label row in the middle column, so labels never overlap.
-    var rowH = 34, boxW = 220, pillW = 200, W = 860, top = 30;
+    var rowH = 34, boxW = 210, pillW = 330, W = 900, top = 30;
     var rows = Math.max(sources.length, targets.length, edges.length);
     var H = top + rows * rowH + 6;
     var lx = 6, rx = W - boxW - 6, mx = W / 2;
@@ -678,9 +705,9 @@ noscript { display: block; padding: 24px; }
       var y1 = yOf(sources, e.from), y2 = yOf(targets, e.to), ym = yEdge(k);
       var x1 = lx + boxW, x2 = rx - 2, p1 = mx - pillW / 2, p2 = mx + pillW / 2;
       var c1 = (x1 + p1) / 2, c2 = (p2 + x2) / 2;
-      var text = edgeText(e.s);
-      if (text.length > 30) { text = text.slice(0, 29) + "…"; }
-      svg.appendChild(s("g", null, s("title", null, exprLabel(e.from) + " suppresses " + exprLabel(e.to) + ": " + edgeText(e.s)),
+      var full = edgeText(e.s, e.from);
+      var text = full.length > 52 ? full.slice(0, 51) + "…" : full;
+      svg.appendChild(s("g", null, s("title", null, exprLabel(e.from) + " suppresses " + exprLabel(e.to) + ": " + full),
         s("path", { "class": "edgepath", d: "M" + x1 + "," + y1 + " C" + c1 + "," + y1 + " " + c1 + "," + ym + " " + p1 + "," + ym }),
         s("path", { "class": "edgepath", d: "M" + p2 + "," + ym + " C" + c2 + "," + ym + " " + c2 + "," + y2 + " " + x2 + "," + y2, "marker-end": "url(#arrow)" }),
         s("rect", { "class": "pill", x: p1, y: ym - 11, width: pillW, height: 22, rx: 11 }),
@@ -707,7 +734,7 @@ noscript { display: block; padding: 24px; }
       var maxW = 0;
       inputs.forEach(function (inp) { arr(inp.sources).forEach(function (src) { if (typeof src.weight === "number") { maxW = Math.max(maxW, Math.abs(src.weight)); } }); });
       var thead = h("thead", null, h("tr", null, h("th", { scope: "col" }, "Input"),
-        cols.map(function (c) { return h("th", { "class": "col", scope: "col", title: exprLabel(c) }, exprLabel(c)); })));
+        cols.map(function (c) { return h("th", { "class": "col", scope: "col", title: exprLabel(c) }, h("span", { "class": "colname" }, exprLabel(c))); })));
       var tbody = h("tbody", null, inputs.map(function (inp) {
         var byExpr = {};
         arr(inp.sources).forEach(function (src) { byExpr[src.expression] = src.weight; });
@@ -812,7 +839,9 @@ noscript { display: block; padding: 24px; }
       var rows = nvh.map(function (v) { return { item: { owner: "Node #" + v.node, v: v } }; })
         .concat(pvh.map(function (v) { return { item: { owner: "Mesh #" + v.mesh + ", primitive " + v.primitive, v: v } }; }));
       append(root, table([
-        { label: "Display name", render: function (r) { return h("span", { "class": "calc", title: "Spec formula: label > node.name > roles" }, str(r.v.displayName)); } },
+        { label: "Display name", render: function (r) {
+            return h("span", { "class": "calc", title: r.v.mesh !== undefined ? "Spec formula: label > roles (KHR_mesh_primitive_visibility_hint:78)" : "Spec formula: label > node.name > roles (KHR_node_visibility_hint:89)" }, str(r.v.displayName));
+          } },
         { label: "On", render: function (r) { return r.owner; } },
         { label: "Roles", render: function (r) {
             var roles = arr(r.v.roles);
@@ -820,7 +849,9 @@ noscript { display: block; padding: 24px; }
             return h("span", null, roles.map(function (x) { return h("span", { "class": "chip role" }, str(x)); }), " ",
               always ? h("span", { "class": "specq" }, "always + other roles") : null);
           } }
-      ], rows), h("p", { "class": "specq" }, hostChip("KHR_node_visibility_hint:49"), " when first_person and third_person apply ", specLink("KHR_node_visibility_hint:49")));
+      ], rows), h("p", { "class": "specq" }, hostChip(), " when first_person and third_person apply ",
+        nvh.length ? specLink("KHR_node_visibility_hint:49") : null, nvh.length && pvh.length ? " " : null,
+        pvh.length ? specLink("KHR_mesh_primitive_visibility_hint:45") : null));
     }
   })();
 
@@ -845,7 +876,12 @@ noscript { display: block; padding: 24px; }
         h("h3", null, key.indexOf("KHR_") === 0 ? h("span", { "class": "mono" }, key) : key, h("span", { "class": "count", style: "color:var(--muted);font-weight:400" }, String(list.length))),
         table([
           { label: "Severity", render: function (i) {
-              return i.severity === "error" ? chip("violation", "✖ SPEC", "Error: breaks a spec MUST") : h("span", { "class": "chip sev" }, (GLYPH[i.severity] || "") + " " + str(i.severity).toUpperCase());
+              if (isSpecError(i)) { return chip("violation", "✖ SPEC", "Error: breaks a spec MUST"); }
+              if (i.severity === "error") {
+                return h("span", { "class": "chip sev", title: "Error raised by configuration; its default severity is " + str(i.defaultSeverity) },
+                  "▲ ERROR (raised by configuration)");
+              }
+              return h("span", { "class": "chip sev" }, (GLYPH[i.severity] || "") + " " + str(i.severity).toUpperCase());
             }, sort: function (i) { return SEV.indexOf(i.severity); } },
           { label: "Code", render: function (i) { return h("code", null, str(i.code)); }, sort: function (i) { return str(i.code); } },
           { label: "Where", render: function (i) { return i.pointer !== undefined ? h("span", { "class": "ptr" }, str(i.pointer)) : i.offset !== undefined ? h("span", { "class": "ptr" }, "@" + i.offset) : absent(); } },

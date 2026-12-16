@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:gltf/cmd_line.dart' as cmd_line;
 import 'package:gltf/gltf.dart';
 import 'package:gltf/khr_character_semantics.dart';
+import 'package:gltf/src/errors.dart';
 import 'package:gltf/src/ext/KHR_character/semantics/semantic_report_assets.g.dart';
 import 'package:test/test.dart';
 
@@ -101,6 +102,84 @@ void main() {
       expect(kSemanticReportTemplate, contains("three.js viewer's Debug mode"));
       expect(kSemanticReportTemplate, contains('prefers-color-scheme: light'));
       expect(kSemanticReportTemplate, contains('@media print'));
+    });
+  });
+
+  group('page logic (static checks)', () {
+    test('never parses markup from strings', () {
+      for (final api in [
+        'innerHTML',
+        'outerHTML',
+        'insertAdjacentHTML',
+        'document.write',
+        'DOMParser',
+        'eval(',
+        'new Function'
+      ]) {
+        expect(kSemanticReportTemplate, isNot(contains(api)), reason: api);
+      }
+    });
+
+    test('words suppressions by type', () {
+      expect(kSemanticReportTemplate, contains('(default 0)'));
+      expect(kSemanticReportTemplate,
+          contains('contributes 0 unless a supported companion defines it'));
+      expect(kSemanticReportTemplate, contains('threshold ignored'));
+    });
+
+    test('reds only errors whose default severity is Error', () {
+      expect(kSemanticReportTemplate, contains('defaultSeverity'));
+      expect(kSemanticReportTemplate, contains('raised by configuration'));
+    });
+
+    test('cites the right README for each hint rule', () {
+      for (final ref in [
+        'KHR_node_camera_hint:31',
+        'KHR_node_visibility_hint:34',
+        'KHR_mesh_primitive_visibility_hint:32',
+        'KHR_mesh_primitive_visibility_hint:45',
+      ]) {
+        expect(kSemanticReportTemplate, contains('"$ref"'), reason: ref);
+      }
+      expect(kSemanticReportTemplate, contains('label > roles'));
+    });
+  });
+
+  group('severity overrides', () {
+    Future<Map<String, Object>> overridden({bool semantics}) async {
+      const path = 'test/semantics/data/SC-Body.glb';
+      final context = Context(
+          options: ValidationOptions(
+              severityOverrides: {'NODE_EMPTY': Severity.Error}));
+      final reader = GltfReader.filename(File(path).openRead(), path, context);
+      final result = await reader.read();
+      return ValidationResult(Uri.parse(path), reader.context, result,
+              writeTimestamp: false, semantics: semantics)
+          .toMap();
+    }
+
+    List<Map<String, Object>> messages(Map<String, Object> report) =>
+        ((report['issues'] as Map)['messages'] as List)
+            .cast<Map<String, Object>>();
+
+    test('semantics mode records the default severity of overridden issues',
+        () async {
+      final m = messages(await overridden(semantics: true))
+          .firstWhere((m) => m['code'] == 'NODE_EMPTY');
+      expect(m['severity'], Severity.Error.index);
+      expect(m['defaultSeverity'], Severity.Information.index);
+      expect(
+          messages(await overridden(semantics: true))
+              .where((m) => m['code'] != 'NODE_EMPTY')
+              .where((m) => m.containsKey('defaultSeverity')),
+          isEmpty);
+    });
+
+    test('default mode is unchanged', () async {
+      expect(
+          messages(await overridden(semantics: false))
+              .where((m) => m.containsKey('defaultSeverity')),
+          isEmpty);
     });
   });
 

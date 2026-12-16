@@ -120,6 +120,8 @@ Map<String, Object> _issue(Issue issue) {
   final map = <String, Object>{
     'code': issue.type.code,
     'severity': _severity(issue.severity),
+    if (issue.severity != issue.type.severity)
+      'defaultSeverity': _severity(issue.type.severity),
     if (issue.pointer != null) 'pointer': issue.pointer,
     'message': issue.message,
   };

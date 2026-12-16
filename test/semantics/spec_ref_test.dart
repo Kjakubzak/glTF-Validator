@@ -81,7 +81,7 @@ Set<String> _otherRefs() {
   return {
     'KHR_node_camera_hint:103',
     'KHR_character_expression:264',
-    for (final m in RegExp('"(KHR_[A-Za-z_]+:[0-9]+)"').allMatches(template))
+    for (final m in RegExp('(KHR_[A-Za-z_]+:[0-9]+)').allMatches(template))
       m.group(1),
   }..removeAll(_tableRefs().map((r) => r.ref));
 }

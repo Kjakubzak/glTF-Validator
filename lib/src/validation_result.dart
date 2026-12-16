@@ -56,6 +56,9 @@ class ValidationResult {
       final map = issue.toMap();
       if (semantics) {
         addToMapIfNotNull(map, 'specRef', characterSpecRefFor(issue));
+        if (issue.severity != issue.type.severity) {
+          map['defaultSeverity'] = issue.type.severity.index;
+        }
       }
       return map;
     }, growable: false);

@@ -95,6 +95,10 @@
                             "message": {
                                 "type": "string"
                             },
+                            "defaultSeverity": {
+                                "description": "The issue's default severity, present only in semantics mode and only when a configuration override changed `severity`. Uses the same values as `severity`.",
+                                "$ref": "#/definitions/nonNegativeInteger"
+                            },
                             "specRef": {
                                 "description": "Spec line for a KHR_character-family issue, as `<ExtensionName>:<line>` at the revision in `semantics.specRevision`. Present only in semantics mode.",
                                 "type": "string",
