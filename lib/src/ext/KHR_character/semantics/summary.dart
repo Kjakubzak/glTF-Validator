@@ -346,7 +346,7 @@ Map<String, Object> buildCharacterSemanticsFromJson(Map<String, Object> gltf,
       {
         'text': 'How expression results combine with other writers is left to '
             'the host',
-        'specRef': 'KHR_character_expression:205'
+        'specRef': 'KHR_character_expression:264'
       },
     {'text': kFileOnlyNote, 'tool': 'validator', 'kind': 'file-only'},
   ];
