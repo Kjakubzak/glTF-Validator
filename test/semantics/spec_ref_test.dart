@@ -65,6 +65,32 @@ Map<String, Object> _legacyAsset() => <String, Object>{
       'scene': 0
     };
 
+List<SpecRef> _tableRefs() => [
+      ...khrFamilySpecRefs.values,
+      ...prohibitedRequiredSpecRefs.values,
+      ...khrFamilySpecRefOverrides.map((o) => o.ref),
+      ...hostDefinedNotes.values,
+    ];
+
+/// References cited outside the tables: by the summary's shared notes and by
+/// the HTML template.
+Set<String> _otherRefs() {
+  final template = File('lib/src/ext/KHR_character/semantics/'
+          'semantic-report.html')
+      .readAsStringSync();
+  return {
+    'KHR_node_camera_hint:103',
+    'KHR_character_expression:264',
+    for (final m in RegExp('"(KHR_[A-Za-z_]+:[0-9]+)"').allMatches(template))
+      m.group(1),
+  }..removeAll(_tableRefs().map((r) => r.ref));
+}
+
+Map<String, Object> _vendoredLines() =>
+    (jsonDecode(File('test/semantics/data/spec-lines-d854c22f.json')
+            .readAsStringSync()) as Map)
+        .cast<String, Object>();
+
 void main() {
   group('specRef table', () {
     test('covers every KHR_character-family issue code', () {
@@ -97,24 +123,37 @@ void main() {
       }
     });
 
-    final specDir = Platform.environment['KHR_SPEC_DIR'];
-    test('each line exists in the pinned spec and holds the quoted rule', () {
-      final all = [
-        ...khrFamilySpecRefs.values,
-        ...prohibitedRequiredSpecRefs.values,
-        ...khrFamilySpecRefOverrides.map((o) => o.ref),
-        ...hostDefinedNotes.values,
-      ];
-      for (final ref in all) {
-        final lines =
-            File('$specDir/${ref.extension}/README.md').readAsLinesSync();
-        expect(ref.line, lessThanOrEqualTo(lines.length), reason: ref.ref);
-        expect(lines[ref.line - 1], contains(ref.quote), reason: ref.ref);
+    test('every cited line is vendored and holds its quote', () {
+      final vendored = _vendoredLines();
+      expect(vendored['revision'], kCharacterSpecCommit);
+      final lines = (vendored['lines'] as Map).cast<String, String>();
+      for (final ref in _tableRefs()) {
+        expect(lines, contains(ref.ref));
+        expect(lines[ref.ref], contains(ref.quote), reason: ref.ref);
       }
+      for (final ref in _otherRefs()) {
+        expect(lines, contains(ref), reason: ref);
+      }
+      expect(lines.keys.toSet(),
+          {..._tableRefs().map((r) => r.ref), ..._otherRefs()});
+    });
+
+    final specDir = Platform.environment['KHR_SPEC_DIR'];
+    test('vendored lines equal the pinned spec', () {
+      (_vendoredLines()['lines'] as Map)
+          .cast<String, String>()
+          .forEach((ref, text) {
+        final colon = ref.lastIndexOf(':');
+        final file = File('$specDir/${ref.substring(0, colon)}/README.md')
+            .readAsLinesSync();
+        final line = int.parse(ref.substring(colon + 1));
+        expect(line, lessThanOrEqualTo(file.length), reason: ref);
+        expect(file[line - 1], text, reason: ref);
+      });
     },
         skip: specDir == null
             ? 'Set KHR_SPEC_DIR to the extensions/2.0/Khronos folder of the '
-                'spec at d854c22f to check spec lines.'
+                'spec at d854c22f to compare the vendored lines with it.'
             : false);
   });
 
@@ -160,6 +199,69 @@ void main() {
           characterSpecRefFor(
               issue('$base/KHR_character_expression_morphtarget/channels/0')),
           'KHR_character_expression_morphtarget:75');
+    });
+
+    test('cites the derived-extension rule for unknown entry extensions',
+        () async {
+      final map = (jsonDecode(
+              File('test/ext/KHR_character/data/valid_complete.gltf')
+                  .readAsStringSync()) as Map)
+          .cast<String, Object>();
+      (map['extensionsUsed'] as List).add('ACME_extra');
+      final entry = (((map['extensions'] as Map)['KHR_character_expression']
+          as Map)['expressions'] as List)[0] as Map;
+      (entry['extensions'] as Map)['ACME_extra'] = <String, Object>{};
+      final incomplete = _messages(await _report(map, semantics: true))
+          .where((m) =>
+              m['code'] == 'KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE')
+          .toList();
+      expect(incomplete, hasLength(1));
+      expect(incomplete.single['pointer'],
+          '/extensions/KHR_character_expression/expressions/0/extensions');
+      expect(incomplete.single['specRef'], 'KHR_character_expression:256');
+    });
+
+    test('cites the unsupported-target rule for target issues', () {
+      final issue = Issue(LinkError.khrCharacterExpressionValidationIncomplete,
+          const <Object>[],
+          pointer: '/animations/0/channels/2/target');
+      expect(characterSpecRefFor(issue), 'KHR_character_expression:207');
+      final resources = Issue(
+          LinkError.khrCharacterExpressionValidationIncomplete,
+          const <Object>[],
+          pointer: '/animations/0/samplers/0');
+      expect(characterSpecRefFor(resources), 'KHR_character_expression:205');
+    });
+
+    test('cites the matrix rule for translation on a matrix node', () async {
+      final map = (jsonDecode(
+              File('test/ext/KHR_character/data/valid_complete.gltf')
+                  .readAsStringSync()) as Map)
+          .cast<String, Object>();
+      final channel =
+          ((map['animations'] as List)[0] as Map)['channels'] as List;
+      channel[0] = <String, Object>{
+        'sampler': 0,
+        'target': {
+          'path': 'pointer',
+          'extensions': {
+            'KHR_animation_pointer': {'pointer': '/nodes/1/translation'}
+          }
+        }
+      };
+      ((map['nodes'] as List)[1] as Map)['matrix'] = <num>[
+        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 //
+      ];
+      final refs = _messages(await _report(map, semantics: true))
+          .where((m) =>
+              m['code'] == 'KHR_CHARACTER_EXPRESSION_NON_CONCRETE_TARGET')
+          .map((m) => m['specRef'])
+          .toList();
+      expect(refs, ['KHR_character_expression:161']);
+      final general = Issue(
+          LinkError.khrCharacterExpressionNonConcreteTarget, const <Object>[],
+          pointer: '/animations/0/channels/0/target');
+      expect(characterSpecRefFor(general), 'KHR_character_expression:159');
     });
 
     test('is not added for prohibited non-family extensions', () {

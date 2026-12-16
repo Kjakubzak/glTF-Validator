@@ -11,6 +11,9 @@ import 'dart:mirrors';
 
 import 'package:archive/archive_io.dart';
 import 'package:gltf/src/errors.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/spec_refs.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/summary.dart'
+    show hostDefinedNotes;
 import 'package:grinder/grinder.dart';
 import 'package:node_preamble/preamble.dart';
 import 'package:path/path.dart' as p;
@@ -105,6 +108,44 @@ void semanticAssets() {
           '${raw('kSemanticReportTemplate', 'semantic-report.html')}\n'
           '${raw('kDebugTokensJson', 'debug-tokens.json')}');
   log('Wrote $_semanticsDir/semantic_report_assets.g.dart');
+}
+
+@Task('Vendor the cited spec lines (needs KHR_SPEC_DIR)')
+void specLines() {
+  final specDir = Platform.environment['KHR_SPEC_DIR'];
+  if (specDir == null) {
+    fail('Set KHR_SPEC_DIR to the extensions/2.0/Khronos folder of the spec '
+        'at $kCharacterSpecRevision.');
+  }
+  final template =
+      File(p.join(_semanticsDir, 'semantic-report.html')).readAsStringSync();
+  final refs = <String>{
+    for (final r in [
+      ...khrFamilySpecRefs.values,
+      ...prohibitedRequiredSpecRefs.values,
+      ...khrFamilySpecRefOverrides.map((o) => o.ref),
+      ...hostDefinedNotes.values,
+    ])
+      r.ref,
+    'KHR_node_camera_hint:103',
+    'KHR_character_expression:264',
+    for (final m in RegExp('"(KHR_[A-Za-z_]+:[0-9]+)"').allMatches(template))
+      m.group(1),
+  }.toList()
+    ..sort();
+  final lines = <String, String>{};
+  for (final ref in refs) {
+    final colon = ref.lastIndexOf(':');
+    final file = File(p.join(specDir, ref.substring(0, colon), 'README.md'))
+        .readAsLinesSync();
+    lines[ref] = file[int.parse(ref.substring(colon + 1)) - 1];
+  }
+  File('test/semantics/data/spec-lines-$kCharacterSpecRevision.json')
+      .writeAsStringSync('${const JsonEncoder.withIndent('  ').convert({
+        'revision': kCharacterSpecCommit,
+        'lines': lines
+      })}\n');
+  log('Vendored ${lines.length} spec lines');
 }
 
 @Task('Build native executable.')

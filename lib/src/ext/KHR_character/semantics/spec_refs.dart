@@ -49,13 +49,30 @@ class SpecRef {
   String get ref => '$extension:$line';
 }
 
+/// A more specific line for some issues of [code]: those whose pointer
+/// contains [pointerContains] and ends with [pointerEndsWith], and whose
+/// arguments include [argument], when given.
 class SpecRefOverride {
   final String code;
-  final String pointerPart;
   final SpecRef ref;
+  final String pointerContains;
+  final String pointerEndsWith;
+  final String argument;
 
-  const SpecRefOverride(this.code, this.pointerPart, this.ref);
+  const SpecRefOverride(this.code, this.ref,
+      {this.pointerContains, this.pointerEndsWith, this.argument});
+
+  bool matches(Issue issue) {
+    final pointer = issue.pointer ?? '';
+    return issue.type.code == code &&
+        (pointerContains == null || pointer.contains(pointerContains)) &&
+        (pointerEndsWith == null || pointer.endsWith(pointerEndsWith)) &&
+        (argument == null || issue.args.contains(argument));
+  }
 }
+
+/// Argument that marks a non-concrete target caused by a `matrix` node.
+const String kMatrixNodeArgument = 'matrix';
 
 const _ch = 'KHR_character';
 const _ex = 'KHR_character_expression';
@@ -99,16 +116,27 @@ const Map<String, SpecRef> khrFamilySpecRefs = {
       _cam, 68, '**MUST NOT** refer to the node containing the camera hint'),
 };
 
-/// Codes shared by several extensions resolve by the issue pointer; the first
-/// override whose [SpecRefOverride.pointerPart] occurs in the pointer wins.
+/// Codes with several causes resolve by the issue pointer or arguments; the
+/// first matching override wins.
 const List<SpecRefOverride> khrFamilySpecRefOverrides = [
   SpecRefOverride(
       'KHR_CHARACTER_INVALID_EXPRESSION_TARGET',
-      '/KHR_character_expression_joint/',
       SpecRef('KHR_character_expression_joint', 75,
-          'Each listed channel **MUST** target node `translation`')),
-  SpecRefOverride('KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE', '/target',
-      SpecRef(_ex, 207, 'cannot completely validate the affected target')),
+          'Each listed channel **MUST** target node `translation`'),
+      pointerContains: '/KHR_character_expression_joint/'),
+  SpecRefOverride('KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE',
+      SpecRef(_ex, 207, 'cannot completely validate the affected target'),
+      pointerEndsWith: '/target'),
+  SpecRefOverride(
+      'KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE',
+      SpecRef(_ex, 256,
+          '**MUST NOT** occur in more than one derived expression extension'),
+      pointerEndsWith: '/extensions'),
+  SpecRefOverride(
+      'KHR_CHARACTER_EXPRESSION_NON_CONCRETE_TARGET',
+      SpecRef(
+          _ex, 161, 'core glTF forbids `matrix` on a node referenced by an'),
+      argument: kMatrixNodeArgument),
 ];
 
 const Map<String, SpecRef> prohibitedRequiredSpecRefs = {
@@ -131,9 +159,8 @@ SpecRef characterSpecRefEntryFor(Issue issue) {
         ? null
         : prohibitedRequiredSpecRefs[issue.args.first.toString()];
   }
-  final pointer = issue.pointer ?? '';
   for (final override in khrFamilySpecRefOverrides) {
-    if (override.code == code && pointer.contains(override.pointerPart)) {
+    if (override.matches(issue)) {
       return override.ref;
     }
   }

@@ -26,8 +26,8 @@ const _kinds = ['morphtarget', 'joint', 'texture_transform'];
 /// items. Each quote is a verbatim excerpt of the cited line.
 const Map<String, SpecRef> hostDefinedNotes = {
   'expressions': SpecRef(_expr, 264, 'The following remain host-defined:'),
-  'expressionMappings': SpecRef('KHR_character_expression_suppression', 65,
-      'mapping-set selection, and arbitration'),
+  'expressionMappings': SpecRef('KHR_character_expression_mapping', 95,
+      'The host chooses the mapping set'),
   'skeletonMappings': SpecRef('KHR_character_skeleton_mapping', 45,
       'Mapping-set selection, and the application of a mapping set'),
   'referencePoses': SpecRef('KHR_character_reference_pose', 140,

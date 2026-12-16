@@ -724,8 +724,8 @@ noscript { display: block; padding: 24px; }
           h("span", { style: "color:var(--muted);font-weight:400" }, plural(inputs.length, "input") + " × " + plural(cols.length, "native expression"))),
         h("div", { "class": "tablewrap" + (inputs.length <= 40 ? " short" : "") }, h("table", { "class": "matrix" }, thead, tbody)));
     });
-    append(root, h("p", { "class": "specq" }, hostChip("KHR_character_expression_suppression:65"),
-      " set selection and arbitration between direct and mapped inputs ", specLink("KHR_character_expression_suppression:65"),
+    append(root, h("p", { "class": "specq" }, hostChip("KHR_character_expression_mapping:95"),
+      " set selection and arbitration between direct and mapped inputs ", specLink("KHR_character_expression_mapping:95"),
       ". Cells show authored weights; darker means larger."));
   })();
 
