@@ -294,10 +294,11 @@ Map<String, Object> buildCharacterSemanticsFromJson(Map<String, Object> gltf,
     }
     if (ne.containsKey('KHR_node_lookat_target')) {
       looks.add(<String, Object>{
+        ..._map(ne['KHR_node_lookat_target']),
         'node': i,
         'nodeName': n['name'],
         'pointer': '/nodes/$i/extensions/KHR_node_lookat_target',
-      }..addAll(_map(ne['KHR_node_lookat_target'])));
+      });
     }
     if (ne.containsKey('KHR_node_visibility_hint')) {
       final h = _map(ne['KHR_node_visibility_hint']);
@@ -421,6 +422,33 @@ List<Map<String, Object>> _items(Map<String, Object> s, String key) =>
 String _plural(int n, String one, [String many]) =>
     '$n ${n == 1 ? one : many ?? '${one}s'}';
 
+/// A file string for a terminal: quoted like validator messages, with
+/// control and bidirectional-formatting characters escaped.
+String _q(Object value) {
+  if (value is! String) {
+    return '$value';
+  }
+  final sb = StringBuffer("'");
+  for (final rune in (value as String).runes) {
+    if (rune == 0x0A) {
+      sb.write(r'\n');
+    } else if (rune == 0x09) {
+      sb.write(r'\t');
+    } else if (rune == 0x0D) {
+      sb.write(r'\r');
+    } else if (rune < 0x20 ||
+        (rune >= 0x7F && rune < 0xA0) ||
+        (rune >= 0x2028 && rune <= 0x202E) ||
+        (rune >= 0x2066 && rune <= 0x2069)) {
+      sb.write('\\u${rune.toRadixString(16).padLeft(4, '0')}');
+    } else {
+      sb.writeCharCode(rune);
+    }
+  }
+  sb.write("'");
+  return sb.toString();
+}
+
 String _listOrNone(Iterable<String> items) =>
     items.isEmpty ? 'none' : items.join(', ');
 
@@ -470,35 +498,35 @@ String characterSemanticsText(Map<String, Object> s) {
         '${_plural(withSup.length, 'entry', 'entries')}.');
   }
 
-  final maps = _items(s, 'expressionMappings').map(
-      (m) => '${m['set']} (${_plural(_list(m['inputs']).length, 'input')})');
+  final maps = _items(s, 'expressionMappings').map((m) =>
+      '${_q(m['set'])} (${_plural(_list(m['inputs']).length, 'input')})');
   line('Expression mapping: ${_listOrNone(maps)}.');
-  final skels = _items(s, 'skeletonMappings')
-      .map((m) => '${m['set']} (${_plural(_list(m['roles']).length, 'role')})');
+  final skels = _items(s, 'skeletonMappings').map(
+      (m) => '${_q(m['set'])} (${_plural(_list(m['roles']).length, 'role')})');
   line('Skeleton mapping: ${_listOrNone(skels)}.');
   final poses = _items(s, 'referencePoses')
-      .map((p) => '#${p['animation']} ${p['poseType']}');
+      .map((p) => '#${p['animation']} ${_q(p['poseType'])}');
   line('Reference poses: ${_listOrNone(poses)}.');
 
   final cams = _items(s, 'cameraHints').map((c) {
     final role = c['role'] == 'default_view'
-        ? 'default_view (SHOULD; automatic choice only)'
-        : '${c['role']}';
+        ? "'default_view' (SHOULD; automatic choice only)"
+        : _q(c['role']);
     final target = _suffix(c['targetNode'], (t) => ' -> node $t');
     return 'node ${c['node']} $role$target';
   });
   line('Camera hints: ${_listOrNone(cams)}.');
-  final looks = _items(s, 'lookAtMarkers')
-      .map((l) => 'node ${l['node']}${_suffix(l['hint'], (h) => ' ($h)')}');
+  final looks = _items(s, 'lookAtMarkers').map(
+      (l) => 'node ${l['node']}${_suffix(l['hint'], (h) => ' (${_q(h)})')}');
   line('Look-at markers: ${_listOrNone(looks)}.');
 
-  String roles(Map<String, Object> h) => _list(h['roles']).join(', ');
+  String roles(Map<String, Object> h) => _list(h['roles']).map(_q).join(', ');
   final vis = [
     for (final h in _items(s, 'nodeVisibilityHints'))
-      'node ${h['node']} "${h['displayName']}" [${roles(h)}]',
+      'node ${h['node']} ${_q(h['displayName'])} [${roles(h)}]',
     for (final h in _items(s, 'primitiveVisibilityHints'))
       'mesh ${h['mesh']} primitive ${h['primitive']} '
-          '"${h['displayName']}" [${roles(h)}]',
+          '${_q(h['displayName'])} [${roles(h)}]',
   ];
   line('Visibility hints: ${_listOrNone(vis)}.');
 

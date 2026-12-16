@@ -26,7 +26,7 @@ void main() {
         .toMap();
     expect(semantics, equals(report['semantics']));
     expect(characterSemanticsText(semantics),
-        contains('Camera hints: node 20 portrait -> node 5.'));
+        contains("Camera hints: node 20 'portrait' -> node 5."));
   });
 
   test('buildCharacterSemanticsFromJson takes verbatim JSON', () {

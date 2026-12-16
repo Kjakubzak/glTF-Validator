@@ -195,6 +195,34 @@ void main() {
       expect(cams[0].containsKey('unresolved'), isFalse);
     });
 
+    test('keeps its own keys when a look-at object carries the same names',
+        () async {
+      final semantics = (await _validateMap(<String, Object>{
+        'asset': {'version': '2.0'},
+        'extensionsUsed': ['KHR_node_lookat_target'],
+        'nodes': [
+          {'name': 'head'},
+          {
+            'name': 'eyes',
+            'extensions': {
+              'KHR_node_lookat_target': {
+                'node': 0,
+                'nodeName': 'head',
+                'pointer': '/nodes/0',
+                'hint': 'gaze'
+              }
+            }
+          }
+        ],
+      }))['semantics'] as Map<String, Object>;
+      final look = ((semantics['lookAtMarkers'] as Map)['items'] as List).single
+          as Map<String, Object>;
+      expect(look['node'], 1);
+      expect(look['nodeName'], 'eyes');
+      expect(look['pointer'], '/nodes/1/extensions/KHR_node_lookat_target');
+      expect(look['hint'], 'gaze');
+    });
+
     test('survives malformed family objects', () async {
       final semantics = (await _validateMap(<String, Object>{
         'asset': {'version': '2.0'},
@@ -230,8 +258,8 @@ void main() {
                 'not required; no legacy object.'),
             contains('Animations: 2 = 0 expression + 1 reference pose + '
                 '1 other.'),
-            contains('Skeleton mapping: vrm1_humanoid (28 roles).'),
-            contains('Reference poses: #0 t_pose.'),
+            contains("Skeleton mapping: 'vrm1_humanoid' (28 roles)."),
+            contains("Reference poses: #0 't_pose'."),
             contains('Camera hints: none.'),
           ]));
     });
@@ -241,8 +269,23 @@ void main() {
           as Map<String, Object>;
       expect(
           characterSemanticsText(semantics),
-          contains('Camera hints: node 0 default_view (SHOULD; automatic '
-              'choice only), node 1 portrait -> node 0.'));
+          contains("Camera hints: node 0 'default_view' (SHOULD; automatic "
+              "choice only), node 1 'portrait' -> node 0."));
+    });
+
+    test('quotes file strings and escapes control characters', () async {
+      final map = _defaultViewAsset();
+      (((map['nodes'] as List)[1] as Map)['extensions']
+          as Map)['KHR_node_camera_hint'] = <String, Object>{
+        'role': 'evil\nrole\u001b[2J',
+        'label': "it's"
+      };
+      final text = characterSemanticsText(
+          (await _validateMap(map))['semantics'] as Map<String, Object>);
+      expect(text, isNot(contains('\u001b')));
+      expect(text, contains(r"node 1 'evil\nrole\u001b[2J'"));
+      expect(text.split('\n').where((l) => l.startsWith('  Camera hints:')),
+          hasLength(1));
     });
 
     test('counts expression kinds and suppressions', () async {
@@ -287,7 +330,7 @@ void main() {
       expect(semantics['tool'], 'validator');
       expect(semantics['toolVersion'], kGltfValidatorVersion);
       expect(err.toString(),
-          contains('Camera hints: node 20 portrait -> node 5.'));
+          contains("Camera hints: node 20 'portrait' -> node 5."));
     });
 
     test('--semantics is the long form', () async {
@@ -296,8 +339,8 @@ void main() {
       expect(report, contains('semantics'));
       expect(
           err.toString(),
-          contains('Visibility hints: mesh 0 primitive 1 "BodyArms" '
-              '[first_person].'));
+          contains("Visibility hints: mesh 0 primitive 1 'BodyArms' "
+              "['first_person']."));
     });
   });
 }
