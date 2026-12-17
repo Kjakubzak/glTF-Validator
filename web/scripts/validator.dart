@@ -247,7 +247,7 @@ Future<ValidationResult> _doValidate(Map<String, File> files) async {
       // A blob URL of the page rendered above, never file data.
       // ignore: unsafe_html
       ..href = _semanticReportUrl
-      ..style.display = 'inline';
+      ..style.display = 'inline-block';
   }
   _sw.stop();
   print('Writing report: ${_sw.elapsedMilliseconds}ms.');
