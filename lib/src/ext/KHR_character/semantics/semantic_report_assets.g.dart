@@ -193,7 +193,7 @@ td.name { font-weight: 550; }
 table.matrix { width: auto; }
 table.matrix th.col { writing-mode: vertical-rl; transform: rotate(180deg); text-transform: none; letter-spacing: 0; font-weight: 500; padding: 8px 4px; vertical-align: bottom; }
 table.matrix th.col .colname { display: inline-block; max-inline-size: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-table.matrix td.cell { text-align: center; min-width: 34px; font-variant-numeric: tabular-nums; font-size: 11.5px; padding: 4px; }
+table.matrix td.cell { text-align: center; min-width: 29px; font-variant-numeric: tabular-nums; font-size: 11.5px; padding: 4px; }
 table.matrix td.cell.on { color: #FFFFFF; }
 table.matrix td.cell.off { color: transparent; }
 table.matrix tbody tr:nth-child(even) td.cell.off { background: var(--zebra); }
@@ -203,7 +203,11 @@ ul.plain { margin: 0; padding-left: 18px; }
 ul.plain li { margin: 2px 0; }
 .issue-group { margin-top: 14px; }
 .issue-group h3 { display: flex; align-items: baseline; gap: 8px; margin-top: 0; }
-.ptr { font-family: var(--mono); font-size: 11.5px; color: var(--text2); word-break: break-all; }
+.ptr { font-family: var(--mono); font-size: 11.5px; color: var(--text2); overflow-wrap: anywhere; display: inline-block; min-width: 16ch; }
+.issue-group code { overflow-wrap: anywhere; }
+.issue-group td:nth-child(2) { min-width: 17ch; }
+.issue-group .specq { font-size: 0.92em; }
+.issue-group td:nth-child(4) { min-width: 22ch; }
 .specq { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
 footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 40px; color: var(--muted); font-size: 12px; }
 footer .viewer { color: var(--text2); font-size: 13px; margin-bottom: 6px; }
@@ -221,14 +225,28 @@ noscript { display: block; padding: 24px; }
     --text: #000000; --text2: #222222; --muted: #555555; --accent: #0072B2; --file-text: #0072B2;
     --host: #555555; --absent: #555555; --zebra: #F7F8FA;
   }
+  @page { size: A4; margin: 14mm 12mm; }
   nav.top, .toolbar input, .noprint { display: none !important; }
-  body { font-size: 11px; }
+  body { font-size: 10.5px; background: #FFFFFF; }
   main { max-width: none; padding: 0; }
-  section { break-inside: avoid-page; border-color: #C9CED6; padding: 12px 14px; }
-  .tablewrap { max-height: none; overflow: visible; }
+  footer { padding: 8px 0 0; break-before: avoid; }
+  .issue-group table { font-size: 9.5px; }
+  .issue-group .ptr { font-size: 9px; }
+  section { border-color: #C9CED6; padding: 10px 12px; margin-bottom: 10px; }
+  section > h2, h3, p.what, .toolbar { break-after: avoid; }
+  #summary, .partition, .graph, .legend, .banner, .facts, details, tr, .issue-group h3 { break-inside: avoid; }
+  .tablewrap { max-height: none; overflow: visible; border-color: #C9CED6; }
+  thead { display: table-header-group; }
   thead th { position: static; }
-  tr { break-inside: avoid; }
-  a { color: #000000; text-decoration: underline; }
+  thead th.sortable::after { content: none; }
+  tbody tr:hover td { background: inherit; }
+  a { color: #0072B2; text-decoration: underline; }
+  .chip.ext.family { border-color: #0072B2; }
+  table.matrix { font-size: 8.5px; }
+  table.matrix th.col { padding: 4px 1px; }
+  table.matrix th.col .colname { max-inline-size: 96px; }
+  table.matrix td.cell { min-width: 17px; padding: 2px 1px; font-size: 8px; }
+  .graph svg { width: 100%; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
@@ -879,7 +897,7 @@ noscript { display: block; padding: 24px; }
               if (isSpecError(i)) { return chip("violation", "✖ SPEC", "Error: breaks a spec MUST"); }
               if (i.severity === "error") {
                 return h("span", { "class": "chip sev", title: "Error raised by configuration; its default severity is " + str(i.defaultSeverity) },
-                  "▲ ERROR (raised by configuration)");
+                  "▲ ERROR (config)");
               }
               return h("span", { "class": "chip sev" }, (GLYPH[i.severity] || "") + " " + str(i.severity).toUpperCase());
             }, sort: function (i) { return SEV.indexOf(i.severity); } },
@@ -899,6 +917,13 @@ noscript { display: block; padding: 24px; }
     var root = section("notes");
     var notes = arr(sem.notes);
     if (!notes.length) { emptyNote("notes", "None."); return; }
+    var seen = {};
+    notes = notes.filter(function (n) {
+      if (!n.specRef) { return true; }
+      var dup = seen[n.specRef];
+      seen[n.specRef] = true;
+      return !dup;
+    });
     append(root, h("ul", { "class": "plain" }, notes.map(function (n) {
       var host = n.kind === "host-defined";
       var text = host && n.topic ? str(n.topic) : str(n.text);
@@ -916,13 +941,15 @@ noscript { display: block; padding: 24px; }
   if ("IntersectionObserver" in window) {
     var links = {};
     Array.prototype.forEach.call(document.querySelectorAll("nav.top a"), function (a) { links[a.getAttribute("href").slice(1)] = a; });
+    var visible = {};
+    var order = Object.keys(links);
     var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting && links[e.target.id]) {
-          Object.keys(links).forEach(function (k) { links[k].classList.remove("active"); });
-          links[e.target.id].classList.add("active");
-        }
-      });
+      entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
+      // The first visible section in page order is the current one.
+      var current = order.filter(function (k) { return visible[k]; })[0];
+      if (current) {
+        order.forEach(function (k) { links[k].classList.toggle("active", k === current); });
+      }
     }, { rootMargin: "-70px 0px -70% 0px" });
     Array.prototype.forEach.call(document.querySelectorAll("main section"), function (sct) { io.observe(sct); });
   }

@@ -120,6 +120,17 @@ void main() {
       }
     });
 
+    test('print styles let long sections flow and keep headings with content',
+        () {
+      final print = RegExp(r'@media print \{(.*?)\n\}', dotAll: true)
+          .firstMatch(kSemanticReportTemplate)
+          .group(1);
+      expect(print, isNot(contains('avoid-page')));
+      expect(print, contains('break-after: avoid'));
+      expect(print, contains('table.matrix'));
+      expect(print, contains('@page'));
+    });
+
     test('words suppressions by type', () {
       expect(kSemanticReportTemplate, contains('(default 0)'));
       expect(kSemanticReportTemplate,
