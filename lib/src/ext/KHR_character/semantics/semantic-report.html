@@ -11,19 +11,25 @@
   present, as one offline page. A tool replaces the placeholder in each of
   the two JSON blocks below: khr-debug-tokens gets debug-tokens.json
   (khr-debug-tokens/1), khr-semantic-report gets {file, generator,
-  specBaseUrl, specQuotes, semantics, report}. Escape "<" in both as \u003c. File strings are only ever
+  specBaseUrl, specQuotes, familyExtensions, toolIssueCodes, semantics,
+  report}. A tool may also fill the khr-token-vars style with the --tk-*
+  variables; otherwise the page derives them from the embedded tokens. Escape "<" in both as \u003c. File strings are only ever
   inserted as text; the only links are spec references.
 -->
 <style id="khr-token-vars"></style>
 <style>
 :root {
   color-scheme: dark light;
-  --bg: #15171C; --surface: #1E2128; --raised: #272B34; --border: #343A46;
-  --text: #E8EAED; --text2: #C8C8C8; --muted: #8C8C8C; --accent: #56B4E9;
-  --file: #0072B2; --file-text: #56B4E9; --violation: #D55E00; --policy: #E69F00;
-  --derived: #CC79A7; --absent: #8C8C8C; --host: #999999;
+  --bg: var(--tk-bg, #15171C); --surface: var(--tk-surface, #1E2128);
+  --raised: var(--tk-raised, #272B34); --border: var(--tk-border, #343A46);
+  --text: var(--tk-text, #E8EAED); --text2: var(--tk-text2, #C8C8C8);
+  --muted: var(--tk-muted, #8C8C8C); --accent: var(--tk-accent, #56B4E9);
+  --file: var(--tk-file, #0072B2); --file-text: var(--tk-file-text, #56B4E9);
+  --violation: var(--tk-violation, #D55E00); --policy: var(--tk-policy, #E69F00);
+  --derived: var(--tk-derived, #CC79A7); --absent: var(--tk-absent, #8C8C8C);
+  --host: var(--tk-host, #999999);
   --zebra: rgba(255, 255, 255, 0.025); --hover: rgba(86, 180, 233, 0.08);
-  --radius: 8px; --font: 13px; --small: 11px;
+  --radius: var(--tk-radius, 8px); --font: var(--tk-font, 13px); --small: var(--tk-small, 11px);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -84,6 +90,9 @@ h3 { font-size: 13px; margin: 18px 0 8px; font-weight: 600; color: var(--text2);
 #summary .title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
 #summary h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; word-break: break-all; }
 #summary .sub { color: var(--text2); margin-top: 4px; }
+#summary .sub { overflow-wrap: anywhere; }
+h3 .mono { overflow-wrap: anywhere; }
+section li { overflow-wrap: anywhere; }
 .status { text-align: right; }
 .status .big { font-size: 20px; font-weight: 700; }
 .status .big.valid { color: var(--text); }
@@ -115,6 +124,7 @@ h3 { font-size: 13px; margin: 18px 0 8px; font-weight: 600; color: var(--text2);
 .chip.violation { background: var(--violation); color: #FFFFFF; border-radius: 4px; }
 .chip.violation .oct { display: block; flex: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.chip.tool { background: transparent; color: var(--derived); border: 1px solid var(--derived); border-radius: 3px; }
 .chip.sev { background: transparent; color: var(--text2); border: 1px solid var(--border); font-weight: 500; }
 .chip.host { background: transparent; color: var(--host); border-radius: 0; padding: 0 2px; border-bottom: 1px dotted var(--host); font-weight: 600; }
 .chip.absent { background: transparent; color: var(--absent); font-style: italic; font-weight: 500; padding: 0 2px; }
@@ -200,7 +210,7 @@ ul.plain li { margin: 2px 0; }
 .issue-group { margin-top: 14px; }
 .issue-group h3 { display: flex; align-items: baseline; gap: 8px; margin-top: 0; }
 .ptr { font-family: var(--mono); font-size: 11.5px; color: var(--text2); overflow-wrap: anywhere; display: inline-block; min-width: 16ch; }
-.issue-group code { overflow-wrap: anywhere; }
+.issue-group code { word-break: normal; overflow-wrap: normal; }
 .issue-group td:nth-child(2) { min-width: 17ch; }
 .issue-group .specq { font-size: 0.92em; }
 .issue-group td:nth-child(4) { min-width: 22ch; }
@@ -230,10 +240,16 @@ noscript { display: block; padding: 24px; }
   .issue-group .ptr { font-size: 9px; }
   section { border-color: #C9CED6; padding: 10px 12px; margin-bottom: 10px; }
   section > h2, h3, p.what, .toolbar { break-after: avoid; }
+  p.what, .toolbar { break-inside: avoid; }
   #summary, .partition, .graph, .legend, .banner, .facts, details, tr, .issue-group h3 { break-inside: avoid; }
-  .tablewrap { max-height: none; overflow: visible; border-color: #C9CED6; }
+  .tablewrap { break-before: avoid; max-height: none; overflow: visible; border-color: #C9CED6; }
+  table { max-width: 100%; font-size: 10px; }
+  td { overflow-wrap: break-word; }
+  td.longword { overflow-wrap: anywhere; }
+  .issue-group td code { overflow-wrap: normal; }
   thead { display: table-header-group; }
-  thead th { position: static; }
+  th, td { padding: 4px 6px; }
+  thead th { position: static; white-space: normal; font-size: 9px; }
   thead th.sortable::after { content: none; }
   tbody tr:hover td { background: inherit; }
   a { color: #0072B2; text-decoration: underline; }
@@ -284,6 +300,75 @@ noscript { display: block; padding: 24px; }
 <script>
 (function () {
   "use strict";
+  /* <logic> */
+  // Pure page logic, kept free of the DOM so it can be unit-tested
+  // (node/test-semantic-report.cjs).
+  var KHR_LOGIC = (function () {
+    function str(x) { return x === null || x === undefined ? "" : typeof x === "string" ? x : JSON.stringify(x); }
+    function fmt(n) {
+      if (typeof n !== "number") { return str(n); }
+      return Math.abs(n - Math.round(n)) < 1e-9 ? String(Math.round(n)) : String(+n.toPrecision(6));
+    }
+    function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
+    // Red ("spec") only for a default Error in file data; load failures are
+    // the validator's own problem and configuration overrides are not spec.
+    function classify(issue, toolCodes) {
+      if ((toolCodes || []).indexOf(issue.code) !== -1) { return "tool"; }
+      if (issue.severity === "error") {
+        return issue.defaultSeverity === undefined || issue.defaultSeverity === "error" ? "spec" : "config";
+      }
+      return issue.severity;
+    }
+    function countIssues(issues, toolCodes) {
+      var c = { spec: 0, tool: 0, config: 0, warning: 0, info: 0, hint: 0 };
+      issues.forEach(function (i) { var k = classify(i, toolCodes); if (c[k] !== undefined) { c[k]++; } });
+      return c;
+    }
+    function headline(c, validated) {
+      if (!validated) { return { text: "Not validated", kind: "valid" }; }
+      if (c.spec) { return { text: plural(c.spec, "error"), kind: "spec" }; }
+      if (c.tool) { return { text: plural(c.tool, "error") + " (the validator could not load a resource)", kind: "tool" }; }
+      if (c.config) { return { text: plural(c.config, "error") + " (raised by configuration)", kind: "neutral" }; }
+      return { text: "No errors", kind: "valid" };
+    }
+    function navCurrent(order, visible, state) {
+      if (state.clicked) { return state.clicked; }
+      if (state.atBottom) { return order[order.length - 1]; }
+      return order.filter(function (k) { return visible[k]; })[0] || null;
+    }
+    // KHR_character_expression_suppression:94 (blend),
+    // KHR_character_expression_suppression:116 and
+    // KHR_character_expression_suppression:120 (custom).
+    function edgeText(x, source) {
+      var type = x.type === undefined ? "blend" : str(x.type);
+      var amount = x.amount === undefined ? "1" : fmt(x.amount);
+      if (type === "blend") {
+        return "blend " + amount + (x.threshold !== undefined ? " (threshold ignored)" : "");
+      }
+      if (type === "block") {
+        return "block " + amount + " when u[#" + str(source) + "] > " +
+          (x.threshold === undefined ? "0 (default 0)" : fmt(x.threshold));
+      }
+      return "custom " + type + ": contributes 0 unless a supported companion defines it";
+    }
+    function codeParts(code) { return str(code).match(/[^_]+_?|_/g) || [""]; }
+    function dedupeNotes(notes) {
+      var seen = {};
+      return notes.filter(function (n) {
+        var key = str(n.specRef) + "\n" + str(n.text);
+        if (seen[key]) { return false; }
+        seen[key] = true;
+        return true;
+      });
+    }
+    function graphMode(edgeCount, nodeCount) { return edgeCount > 60 || nodeCount > 80 ? "table" : "graph"; }
+    function longRun(text) { return /\S{41}/.test(str(text)); }
+    return { classify: classify, countIssues: countIssues, headline: headline, navCurrent: navCurrent,
+      edgeText: edgeText, codeParts: codeParts, dedupeNotes: dedupeNotes, graphMode: graphMode,
+      longRun: longRun };
+  })();
+  /* </logic> */
+  var edgeText = KHR_LOGIC.edgeText;
   var SPEC_BASE_DEFAULT = "https://github.com/Kjakubzak/glTF/blob/d854c22fd66fab9140190823277fe36c91b4573f/extensions/2.0/Khronos/";
   var REF_RE = /^(KHR_[A-Za-z_]+):([1-9][0-9]*)$/;
 
@@ -301,7 +386,9 @@ noscript { display: block; padding: 24px; }
   (function applyTokens() {
     var c = tokens.classes || {};
     var p = tokens.panel || {};
-    function v(name, value) { return value ? "--" + name + ":" + value + ";" : ""; }
+    var vars = document.getElementById("khr-token-vars");
+    if (vars.textContent.trim()) { return; }
+    function v(name, value) { return value ? "--tk-" + name + ":" + value + ";" : ""; }
     var css = ":root{" +
       v("bg", p.background) + v("surface", p.surface) + v("raised", p.surfaceRaised) +
       v("border", p.border) + v("text", p.textPrimary) + v("text2", p.textSecondary) +
@@ -310,10 +397,10 @@ noscript { display: block; padding: 24px; }
       v("violation", c.violation && c.violation.fill) + v("policy", c.policy && c.policy.fill) +
       v("derived", c.derived && c.derived.fill) + v("absent", c.absent && c.absent.fill) +
       v("host", c.host && c.host.fill) +
-      (p.radius ? "--radius:" + p.radius + "px;" : "") +
-      (p.fontSize ? "--font:" + p.fontSize + "px;" : "") +
-      (p.fontSizeSmall ? "--small:" + p.fontSizeSmall + "px;" : "") + "}";
-    document.getElementById("khr-token-vars").textContent = css;
+      (p.radius ? "--tk-radius:" + p.radius + "px;" : "") +
+      (p.fontSize ? "--tk-font:" + p.fontSize + "px;" : "") +
+      (p.fontSizeSmall ? "--tk-small:" + p.fontSizeSmall + "px;" : "") + "}";
+    vars.textContent = css;
   })();
 
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -406,8 +493,9 @@ noscript { display: block; padding: 24px; }
     rows.forEach(function (r) {
       var tr = h("tr", { "data-filter": r.filter || null });
       columns.forEach(function (c) {
-        var cell = c.render(r.item);
-        tr.appendChild(h("td", { "class": c.cls || (c.num ? "num" : null) }, cell));
+        var td = h("td", { "class": c.cls || (c.num ? "num" : null) }, c.render(r.item));
+        if (KHR_LOGIC.longRun(td.textContent)) { td.classList.add("longword"); }
+        tr.appendChild(td);
       });
       tr._row = r.item;
       tbody.appendChild(tr);
@@ -468,16 +556,9 @@ noscript { display: block; padding: 24px; }
           pointer: m.pointer, offset: m.offset, message: m.message, specRef: m.specRef };
       })
     : arr(sem.issues);
-  // Red means the file breaks a spec MUST: an Error by default, not one a
-  // configuration override raised to Error.
-  function isSpecError(i) {
-    return i.severity === "error" && (i.defaultSeverity === undefined || i.defaultSeverity === "error");
-  }
-  var counts = { error: 0, warning: 0, info: 0, hint: 0, raised: 0 };
-  issues.forEach(function (i) {
-    if (i.severity === "error" && !isSpecError(i)) { counts.raised++; }
-    else if (counts[i.severity] !== undefined) { counts[i.severity]++; }
-  });
+  var toolCodes = arr(data.toolIssueCodes);
+  var counts = KHR_LOGIC.countIssues(issues, toolCodes);
+  var head = KHR_LOGIC.headline(counts, !!report);
 
   /* 1. Header card */
   (function () {
@@ -488,11 +569,14 @@ noscript { display: block; padding: 24px; }
         h("div", { "class": "sub" }, "Generator: ",
           report && obj(report.info).generator ? h("span", { "class": "fileval" }, str(obj(report.info).generator)) : absent("not in file"))),
       h("div", { "class": "status" },
-        counts.error > 0
-          ? h("div", { "class": "big" }, chip("violation", "✖ " + plural(counts.error, "error"), "The file breaks a spec MUST"))
-          : h("div", { "class": "big valid" }, report ? "No errors" : "Not validated"),
-        report ? h("div", { "class": "counts" }, plural(counts.warning, "warning") + " · " + plural(counts.info, "info", "infos") + " · " + plural(counts.hint, "hint") +
-          (counts.raised ? " · " + plural(counts.raised, "error") + " raised by configuration" : "")) : null));
+        head.kind === "spec"
+          ? h("div", { "class": "big" }, chip("violation", "✖ " + head.text, "The file breaks a spec MUST"))
+          : head.kind === "tool"
+            ? h("div", { "class": "big" }, h("span", { "class": "chip tool" }, "⚠ " + head.text))
+            : h("div", { "class": "big valid" }, head.text),
+        report ? h("div", { "class": "counts" }, [plural(counts.warning, "warning"), plural(counts.info, "info", "infos"), plural(counts.hint, "hint")]
+          .concat(head.kind !== "neutral" && counts.config ? [plural(counts.config, "error") + " raised by configuration"] : [])
+          .concat(head.kind !== "tool" && counts.tool ? [plural(counts.tool, "load error")] : []).join(" · ")) : null));
     var a = obj(sem.animations);
     function fact(k, v) { return h("div", { "class": "fact" }, h("div", { "class": "k" }, k), h("div", { "class": "v" }, v)); }
     var facts = h("div", { "class": "facts" },
@@ -508,6 +592,7 @@ noscript { display: block; padding: 24px; }
       h("span", { "class": "item" }, calcChip(), "Spec formula of the file"),
       h("span", { "class": "item" }, chip("violation", "✖ SPEC"), "Breaks a spec MUST"),
       h("span", { "class": "item" }, hostChip(), "Left to the host"),
+      h("span", { "class": "item" }, h("span", { "class": "chip tool" }, "⚠ VALIDATOR"), "The validator could not check something"),
       h("span", { "class": "item" }, absent("n/a"), "not in file"));
     append(root, title, facts,
       h("div", { "class": "banner fileonly" },
@@ -666,21 +751,6 @@ noscript { display: block; padding: 24px; }
       h("span", { "class": "hint" }, fileChip(), " entries  ", calcChip(inputs), " T")), wrap);
   })();
 
-  // Wording per type: KHR_character_expression_suppression:94 (blend),
-  // KHR_character_expression_suppression:116 and
-  // KHR_character_expression_suppression:120 (custom).
-  function edgeText(x, source) {
-    var type = x.type === undefined ? "blend" : str(x.type);
-    var amount = x.amount === undefined ? "1" : fmt(x.amount);
-    if (type === "blend") {
-      return "blend " + amount + (x.threshold !== undefined ? " (threshold ignored)" : "");
-    }
-    if (type === "block") {
-      return "block " + amount + " when u[#" + str(source) + "] > " +
-        (x.threshold === undefined ? "0 (default 0)" : fmt(x.threshold));
-    }
-    return "custom " + type + ": contributes 0 unless a supported companion defines it";
-  }
 
   /* 5. Suppression graph */
   (function () {
@@ -713,7 +783,8 @@ noscript { display: block; padding: 24px; }
       return s("g", { "class": "node" }, s("title", null, label),
         s("rect", { x: x, y: y - 13, width: boxW, height: 26, rx: 6 }),
         s("text", { "class": "i", x: x + 10, y: y + 4 }, "#" + i),
-        s("text", { x: x + 50, y: y + 4 }, name || "(no name)"));
+        s("svg", { x: x + 50, y: y - 13, width: boxW - 58, height: 26 },
+          s("text", { x: 0, y: 17 }, name || "(no name)")));
     }
     edges.forEach(function (e, k) {
       var y1 = yOf(sources, e.from), y2 = yOf(targets, e.to), ym = yEdge(k);
@@ -729,7 +800,16 @@ noscript { display: block; padding: 24px; }
     });
     sources.forEach(function (i) { svg.appendChild(node(lx, yOf(sources, i), i)); });
     targets.forEach(function (i) { svg.appendChild(node(rx, yOf(targets, i), i)); });
-    append(root, h("div", { "class": "graph" }, svg),
+    var graph = h("div", { "class": "graph" }, svg);
+    if (KHR_LOGIC.graphMode(edges.length, sources.length + targets.length) === "table") {
+      graph = [table([
+        { label: "Suppressor", render: function (e) { return exprLabel(e.from); }, sort: function (e) { return e.from; } },
+        { label: "Suppressed", render: function (e) { return exprLabel(e.to); }, sort: function (e) { return e.to; } },
+        { label: "Suppression", render: function (e) { return edgeText(e.s, e.from); } }
+      ], edges.map(function (e) { return { item: e }; }), { sortable: true }),
+        h("details", null, h("summary", null, "Graph of all " + edges.length + " suppressions (large), collapsed"), h("div", { "class": "inner" }, graph))];
+    }
+    append(root, graph,
       h("p", { "class": "specq" }, "Labels read type and amount as authored; an omitted type is blend and an omitted amount is 1. ",
         "The effective driver v = u · (1 − clamp(Σ attenuation)) needs host-supplied u. ", specLink("KHR_character_expression_suppression:96")));
   })();
@@ -890,14 +970,21 @@ noscript { display: block; padding: 24px; }
         h("h3", null, key.indexOf("KHR_") === 0 ? h("span", { "class": "mono" }, key) : key, h("span", { "class": "count", style: "color:var(--muted);font-weight:400" }, String(list.length))),
         table([
           { label: "Severity", render: function (i) {
-              if (isSpecError(i)) { return chip("violation", "✖ SPEC", "Error: breaks a spec MUST"); }
-              if (i.severity === "error") {
+              var kind = KHR_LOGIC.classify(i, toolCodes);
+              if (kind === "spec") { return chip("violation", "✖ SPEC", "Error: breaks a spec MUST"); }
+              if (kind === "tool") {
+                return h("span", { "class": "chip tool", title: "The validator could not load a resource; this is not a spec violation" }, "⚠ VALIDATOR");
+              }
+              if (kind === "config") {
                 return h("span", { "class": "chip sev", title: "Error raised by configuration; its default severity is " + str(i.defaultSeverity) },
                   "▲ ERROR (config)");
               }
               return h("span", { "class": "chip sev" }, (GLYPH[i.severity] || "") + " " + str(i.severity).toUpperCase());
             }, sort: function (i) { return SEV.indexOf(i.severity); } },
-          { label: "Code", render: function (i) { return h("code", null, str(i.code)); }, sort: function (i) { return str(i.code); } },
+          { label: "Code", render: function (i) {
+              var parts = KHR_LOGIC.codeParts(i.code);
+              return h("code", null, parts.map(function (part, k) { return k < parts.length - 1 ? [part, h("wbr")] : part; }));
+            }, sort: function (i) { return str(i.code); } },
           { label: "Where", render: function (i) { return i.pointer !== undefined ? h("span", { "class": "ptr" }, str(i.pointer)) : i.offset !== undefined ? h("span", { "class": "ptr" }, "@" + i.offset) : absent(); } },
           { label: "Message", render: function (i) {
               var q = i.specRef ? obj(data.specQuotes)[i.specRef] : null;
@@ -913,13 +1000,7 @@ noscript { display: block; padding: 24px; }
     var root = section("notes");
     var notes = arr(sem.notes);
     if (!notes.length) { emptyNote("notes", "None."); return; }
-    var seen = {};
-    notes = notes.filter(function (n) {
-      if (!n.specRef) { return true; }
-      var dup = seen[n.specRef];
-      seen[n.specRef] = true;
-      return !dup;
-    });
+    notes = KHR_LOGIC.dedupeNotes(notes);
     append(root, h("ul", { "class": "plain" }, notes.map(function (n) {
       var host = n.kind === "host-defined";
       var text = host && n.topic ? str(n.topic) : str(n.text);
@@ -939,15 +1020,28 @@ noscript { display: block; padding: 24px; }
     Array.prototype.forEach.call(document.querySelectorAll("nav.top a"), function (a) { links[a.getAttribute("href").slice(1)] = a; });
     var visible = {};
     var order = Object.keys(links);
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
-      // The first visible section in page order is the current one.
-      var current = order.filter(function (k) { return visible[k]; })[0];
+    var clicked = null, clickedAt = 0;
+    function update() {
+      var doc = document.documentElement;
+      // A click wins until its smooth scroll has settled.
+      if (clicked && Date.now() - clickedAt > 1200) { clicked = null; }
+      var current = KHR_LOGIC.navCurrent(order, visible, {
+        clicked: clicked,
+        atBottom: window.innerHeight + window.scrollY >= doc.scrollHeight - 4
+      });
       if (current) {
         order.forEach(function (k) { links[k].classList.toggle("active", k === current); });
       }
+    }
+    order.forEach(function (k) {
+      links[k].addEventListener("click", function () { clicked = k; clickedAt = Date.now(); update(); });
+    });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
+      update();
     }, { rootMargin: "-70px 0px -70% 0px" });
     Array.prototype.forEach.call(document.querySelectorAll("main section"), function (sct) { io.observe(sct); });
+    window.addEventListener("scroll", update, { passive: true });
   }
 })();
 </script>

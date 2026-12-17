@@ -7,6 +7,7 @@ library gltf.khr_character.semantics.html_report;
 
 import 'dart:convert';
 
+import 'package:gltf/src/errors.dart';
 import 'package:gltf/src/ext/KHR_character/semantics/semantic_report_assets.g.dart';
 import 'package:gltf/src/ext/KHR_character/semantics/spec_refs.dart';
 import 'package:gltf/src/ext/KHR_character/semantics/summary.dart';
@@ -14,6 +15,45 @@ import 'package:gltf/src/version.dart';
 
 const _tokensSlot = '>@@KHR_DEBUG_TOKENS_JSON@@</script>';
 const _reportSlot = '>@@KHR_SEMANTIC_REPORT_JSON@@</script>';
+const _varsSlot = ' id="khr-token-vars"></style>';
+
+/// The `--tk-*` CSS variables the page's theme reads, from [tokensJson].
+String _tokenVars(String tokensJson) {
+  final tokens = jsonDecode(tokensJson) as Map;
+  final classes = (tokens['classes'] as Map) ?? const <String, Object>{};
+  final panel = (tokens['panel'] as Map) ?? const <String, Object>{};
+  Object fill(String name, [String key = 'fill']) =>
+      (classes[name] as Map)?.cast<String, Object>()[key];
+  final vars = <String, Object>{
+    'bg': panel['background'],
+    'surface': panel['surface'],
+    'raised': panel['surfaceRaised'],
+    'border': panel['border'],
+    'text': panel['textPrimary'],
+    'text2': panel['textSecondary'],
+    'muted': panel['textMuted'],
+    'accent': panel['accent'],
+    'file': fill('file'),
+    'file-text': fill('file', 'text'),
+    'violation': fill('violation'),
+    'policy': fill('policy'),
+    'derived': fill('derived'),
+    'absent': fill('absent'),
+    'host': fill('host'),
+    if (panel['radius'] != null) 'radius': '${panel['radius']}px',
+    if (panel['fontSize'] != null) 'font': '${panel['fontSize']}px',
+    if (panel['fontSizeSmall'] != null) 'small': '${panel['fontSizeSmall']}px',
+  };
+  final css = StringBuffer(':root{');
+  vars.forEach((name, value) {
+    // Only plain CSS values: tokens come from a vendored file, but a page
+    // must not let a token close the style element.
+    if (value is String && RegExp(r'^[#A-Za-z0-9.%() ,-]+$').hasMatch(value)) {
+      css.write('--tk-$name:$value;');
+    }
+  });
+  return (css..write('}')).toString();
+}
 
 /// JSON that is safe inside a `<script>` element.
 String _scriptJson(String json) => json
@@ -37,7 +77,8 @@ Map<String, String> _specQuotes() {
 /// validation report with a `semantics` key (`ValidationResult` in semantics
 /// mode) or a bare `khr-character-semantics/1` summary. The page shows file
 /// names only; the report's `uri` is reduced to its last segment.
-String renderSemanticReportHtml(Map<String, Object> report) {
+String renderSemanticReportHtml(Map<String, Object> report,
+    {String tokensJson = kDebugTokensJson}) {
   final isBare = report['schema'] == kCharacterSemanticsSchema;
   final semantics =
       isBare ? report : (report['semantics'] as Map)?.cast<String, Object>();
@@ -54,6 +95,7 @@ String renderSemanticReportHtml(Map<String, Object> report) {
     'specBaseUrl': kCharacterSpecBaseUrl,
     'specQuotes': _specQuotes(),
     'familyExtensions': khrFamilyExtensions,
+    'toolIssueCodes': [IoError.ioError.code],
     'semantics': semantics ?? const <String, Object>{},
     'report': isBare
         ? null
@@ -70,6 +112,7 @@ String renderSemanticReportHtml(Map<String, Object> report) {
   };
   return kSemanticReportTemplate
       .replaceFirst(
-          _tokensSlot, '>${_scriptJson(kDebugTokensJson.trim())}</script>')
+          _varsSlot, ' id="khr-token-vars">${_tokenVars(tokensJson)}</style>')
+      .replaceFirst(_tokensSlot, '>${_scriptJson(tokensJson.trim())}</script>')
       .replaceFirst(_reportSlot, '>${_scriptJson(jsonEncode(data))}</script>');
 }

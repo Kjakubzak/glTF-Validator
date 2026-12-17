@@ -131,6 +131,33 @@ void main() {
       expect(print, contains('@page'));
     });
 
+    test('long file strings wrap and the template documents its data', () {
+      const t = kSemanticReportTemplate;
+      expect(t, contains('#summary .sub { overflow-wrap: anywhere; }'));
+      expect(t, contains('h3 .mono { overflow-wrap: anywhere; }'));
+      expect(t, contains('section li { overflow-wrap: anywhere; }'));
+      final print = RegExp(r'@media print \{(.*?)\n\}', dotAll: true)
+          .firstMatch(t)
+          .group(1);
+      expect(print, contains('td { overflow-wrap: break-word; }'));
+      expect(print, contains('td.longword { overflow-wrap: anywhere; }'));
+      expect(print, isNot(contains('td { overflow-wrap: anywhere; }')));
+      expect(print, contains('table { max-width: 100%;'));
+      expect(print, contains('.tablewrap { break-before: avoid;'));
+      expect(t, contains('familyExtensions'));
+      expect(
+          t.substring(0, t.indexOf('</head>')), contains('familyExtensions'));
+    });
+
+    test('vendored tokens drive the theme variables', () {
+      final root = RegExp(r'\n:root \{(.*?)\n\}', dotAll: true)
+          .firstMatch(kSemanticReportTemplate)
+          .group(1);
+      for (final name in ['bg', 'surface', 'file', 'violation', 'host']) {
+        expect(root, contains('--$name: var(--tk-$name,'), reason: name);
+      }
+    });
+
     test('words suppressions by type', () {
       expect(kSemanticReportTemplate, contains('(default 0)'));
       expect(kSemanticReportTemplate,
@@ -220,6 +247,52 @@ void main() {
         }
         expect(m.group(0), startsWith(kCharacterSpecBaseUrl),
             reason: m.group(0));
+      }
+    });
+
+    test('writes the token variables from the tokens it is given', () async {
+      final report = await _report('test/semantics/data/proxy.glb');
+      final tokens = jsonDecode(kDebugTokensJson) as Map<String, Object>;
+      (tokens['panel'] as Map)['background'] = '#123456';
+      ((tokens['classes'] as Map)['violation'] as Map)['fill'] = '#ABCDEF';
+      final html =
+          renderSemanticReportHtml(report, tokensJson: jsonEncode(tokens));
+      final vars = RegExp('<style id="khr-token-vars">(.*?)</style>')
+          .firstMatch(html)
+          .group(1);
+      expect(vars, contains('--tk-bg:#123456;'));
+      expect(vars, contains('--tk-violation:#ABCDEF;'));
+      final standard = RegExp('<style id="khr-token-vars">(.*?)</style>')
+          .firstMatch(renderSemanticReportHtml(report))
+          .group(1);
+      expect(standard, contains('--tk-bg:#15171C;'));
+    });
+
+    test('marks load failures as tool issues, not spec errors', () async {
+      final dir = Directory.systemTemp.createTempSync('khr_missing_');
+      try {
+        final map = (jsonDecode(
+                File('test/ext/KHR_character/data/valid_complete.gltf')
+                    .readAsStringSync()) as Map)
+            .cast<String, Object>();
+        ((map['buffers'] as List)[0] as Map)['uri'] = 'missing.bin';
+        final file = File('${dir.path}/missing.gltf')
+          ..writeAsStringSync(jsonEncode(map));
+        final out = StringBuffer();
+        cmd_line.outPipe = out;
+        cmd_line.errPipe = StringBuffer();
+        await cmd_line.run(['-o', '-s', file.path]);
+        exitCode = 0;
+        final report = jsonDecode(out.toString()) as Map<String, Object>;
+        final codes = ((report['issues'] as Map)['messages'] as List)
+            .map<Object>((Object m) => (m as Map)['code']);
+        expect(codes, contains('IO_ERROR'));
+        final data = _embedded(renderSemanticReportHtml(report));
+        expect(data['toolIssueCodes'], contains('IO_ERROR'));
+      } finally {
+        cmd_line.outPipe = stdout;
+        cmd_line.errPipe = stderr;
+        dir.deleteSync(recursive: true);
       }
     });
 
