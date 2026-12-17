@@ -12,6 +12,8 @@
 /// validator runs no host, so `derived` and `policy` stay empty.
 library gltf.khr_character.semantics.summary;
 
+import 'dart:convert';
+
 import 'package:gltf/src/errors.dart';
 import 'package:gltf/src/ext/KHR_character/semantics/spec_refs.dart';
 import 'package:gltf/src/gltf_reader.dart';
@@ -59,6 +61,10 @@ Map<String, Object> _map(Object o) =>
     o is Map ? o.cast<String, Object>() : const <String, Object>{};
 
 List<Object> _list(Object o) => o is List ? o.cast<Object>() : const <Object>[];
+
+/// A JSON Pointer reference token (RFC 6901).
+String _pointerToken(String key) =>
+    key.replaceAll('~', '~0').replaceAll('/', '~1');
 
 /// Python truthiness, which the reference summariser relies on for `or`.
 bool _truthy(Object o) {
@@ -236,7 +242,7 @@ Map<String, Object> buildCharacterSemanticsFromJson(Map<String, Object> gltf,
     mappings.add(<String, Object>{
       'set': setName,
       'pointer': '/extensions/KHR_character_expression_mapping/'
-          'expressionSetMappings/$setName',
+          'expressionSetMappings/${_pointerToken(setName)}',
       'inputs': [
         for (final input in _map(inputs).entries)
           {
@@ -256,7 +262,7 @@ Map<String, Object> buildCharacterSemanticsFromJson(Map<String, Object> gltf,
     skeletons.add(<String, Object>{
       'set': setName,
       'pointer': '/extensions/KHR_character_skeleton_mapping/'
-          'skeletalRigMappings/$setName',
+          'skeletalRigMappings/${_pointerToken(setName)}',
       'roles': [
         for (final role in _map(roles).entries)
           _role(role.key, _map(role.value)['node'], nodes)
@@ -424,14 +430,15 @@ List<Map<String, Object>> _items(Map<String, Object> s, String key) =>
 String _plural(int n, String one, [String many]) =>
     '$n ${n == 1 ? one : many ?? '${one}s'}';
 
-/// A file string for a terminal: quoted like validator messages, with
-/// control and bidirectional-formatting characters escaped.
-String _q(Object value) {
-  if (value is! String) {
-    return '$value';
-  }
-  final sb = StringBuffer("'");
-  for (final rune in (value as String).runes) {
+/// A file value for a terminal: strings quoted like validator messages,
+/// anything else as JSON, with control and bidirectional-formatting
+/// characters escaped either way.
+String _q(Object value) =>
+    value is String ? "'${_escape(value)}'" : _escape(jsonEncode(value));
+
+String _escape(String value) {
+  final sb = StringBuffer();
+  for (final rune in value.runes) {
     if (rune == 0x0A) {
       sb.write(r'\n');
     } else if (rune == 0x09) {
@@ -447,7 +454,6 @@ String _q(Object value) {
       sb.writeCharCode(rune);
     }
   }
-  sb.write("'");
   return sb.toString();
 }
 
@@ -514,7 +520,7 @@ String characterSemanticsText(Map<String, Object> s) {
     final role = c['role'] == 'default_view'
         ? "'default_view' (SHOULD; automatic choice only)"
         : _q(c['role']);
-    final target = _suffix(c['targetNode'], (t) => ' -> node $t');
+    final target = _suffix(c['targetNode'], (t) => ' -> node ${_q(t)}');
     return 'node ${c['node']} $role$target';
   });
   line('Camera hints: ${_listOrNone(cams)}.');
@@ -539,9 +545,21 @@ String characterSemanticsText(Map<String, Object> s) {
   if (host.isNotEmpty) {
     line('Host-defined (not validated): ${host.join('; ')}.');
   }
-  final issues = _list(s['issues'])
-      .map(_map)
-      .map((i) => '${i['code']}${_suffix(i['specRef'], (r) => ' ($r)')}');
+  final counts = <String, int>{};
+  final refs = <String, Object>{};
+  for (final i in _list(s['issues']).map(_map)) {
+    final code = '${i['code']}';
+    counts[code] = (counts[code] ?? 0) + 1;
+    refs[code] ??= i['specRef'];
+  }
+  const maxIssues = 20;
+  final issues = counts.keys.take(maxIssues).map((code) {
+    final times = counts[code] > 1 ? ' ×${counts[code]}' : '';
+    return '$code$times${_suffix(refs[code], (r) => ' ($r)')}';
+  }).toList();
+  if (counts.length > maxIssues) {
+    issues.add('+${counts.length - maxIssues} more');
+  }
   if (issues.isNotEmpty) {
     line('Family issues: ${issues.join(', ')}.');
   }

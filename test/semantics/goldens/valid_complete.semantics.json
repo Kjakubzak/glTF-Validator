@@ -91,7 +91,7 @@
   "items": [
    {
     "set": "https://example.com/expressions/v1",
-    "pointer": "/extensions/KHR_character_expression_mapping/expressionSetMappings/https://example.com/expressions/v1",
+    "pointer": "/extensions/KHR_character_expression_mapping/expressionSetMappings/https:~1~1example.com~1expressions~1v1",
     "inputs": [
      {
       "name": "Smile",
@@ -111,7 +111,7 @@
   "items": [
    {
     "set": "https://example.com/skeleton/v1",
-    "pointer": "/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/https://example.com/skeleton/v1",
+    "pointer": "/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/https:~1~1example.com~1skeleton~1v1",
     "roles": [
      {
       "role": "joint",
@@ -155,10 +155,10 @@
   "layer": "file",
   "items": [
    {
+    "hint": "CUSTOM_focus",
     "node": 1,
     "nodeName": "Joint",
-    "pointer": "/nodes/1/extensions/KHR_node_lookat_target",
-    "hint": "CUSTOM_focus"
+    "pointer": "/nodes/1/extensions/KHR_node_lookat_target"
    }
   ]
  },

@@ -4,8 +4,9 @@
 
 /// Spec references (`specRef`) for KHR_character-family issue codes, pinned
 /// to one revision of the specification. Each quote is a verbatim excerpt of
-/// the cited line; `test/semantics/spec_ref_test.dart` checks it against the
-/// spec when `KHR_SPEC_DIR` is set.
+/// the cited line. `test/semantics/spec_ref_test.dart` checks every quote
+/// against the vendored lines in `test/semantics/data/`, and those lines
+/// against the spec when `KHR_SPEC_DIR` is set.
 library gltf.khr_character.semantics.spec_refs;
 
 import 'package:gltf/src/errors.dart';
@@ -127,10 +128,8 @@ const List<SpecRefOverride> khrFamilySpecRefOverrides = [
   SpecRefOverride('KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE',
       SpecRef(_ex, 207, 'cannot completely validate the affected target'),
       pointerEndsWith: '/target'),
-  SpecRefOverride(
-      'KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE',
-      SpecRef(_ex, 256,
-          '**MUST NOT** occur in more than one derived expression extension'),
+  SpecRefOverride('KHR_CHARACTER_EXPRESSION_VALIDATION_INCOMPLETE',
+      SpecRef(_ex, 256, 'validation of this rule for that entry is incomplete'),
       pointerEndsWith: '/extensions'),
   SpecRefOverride(
       'KHR_CHARACTER_EXPRESSION_NON_CONCRETE_TARGET',

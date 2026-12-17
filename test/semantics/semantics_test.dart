@@ -288,6 +288,70 @@ void main() {
           hasLength(1));
     });
 
+    test('escapes every file value, strings or not', () async {
+      final map = _defaultViewAsset();
+      (((map['nodes'] as List)[1] as Map)['extensions']
+          as Map)['KHR_node_camera_hint'] = <String, Object>{
+        'role': ['a\u001b[2J', 'b\u0007'],
+        'targetNode': 'x\u202ey\u001b'
+      };
+      map['extensionsUsed'] = [
+        'KHR_node_camera_hint',
+        'KHR_node_lookat_target'
+      ];
+      ((map['nodes'] as List)[0] as Map)['extensions'] = <String, Object>{
+        'KHR_node_lookat_target': {
+          'hint': {'k\u001b': 'v\u202e'}
+        }
+      };
+      final text = characterSemanticsText(
+          (await _validateMap(map))['semantics'] as Map<String, Object>);
+      for (final bad in ['\u001b', '\u0007', '\u202e']) {
+        expect(text, isNot(contains(bad)), reason: bad.codeUnits.toString());
+      }
+      expect(
+          text,
+          contains(
+              r'''node 1 ["a\u001b[2J","b\u0007"] -> node 'x\u202ey\u001b' '''
+                  .trim()));
+      expect(text, contains(r'node 0 ({"k\u001b":"v\u202e"})'));
+    });
+
+    test('caps and counts repeated family issues', () {
+      final issues = [
+        for (var i = 0; i < 30; ++i) {'code': 'KHR_CHARACTER_CODE_$i'},
+        for (var i = 0; i < 5; ++i)
+          {'code': 'KHR_CHARACTER_CODE_0', 'specRef': 'KHR_character:39'},
+      ];
+      final text = characterSemanticsText(<String, Object>{'issues': issues});
+      final line = text.split('\n').firstWhere((l) => l.contains('Family'));
+      expect(line, contains('KHR_CHARACTER_CODE_0 ×6'));
+      expect(line, contains('+10 more'));
+      expect('KHR_CHARACTER_CODE_'.allMatches(line), hasLength(20));
+    });
+
+    test('escapes set names in JSON pointers', () async {
+      final semantics = (await _validateMap(<String, Object>{
+        'asset': {'version': '2.0'},
+        'extensionsUsed': ['KHR_character', 'KHR_character_skeleton_mapping'],
+        'extensions': {
+          'KHR_character_skeleton_mapping': {
+            'skeletalRigMappings': {
+              'a/b~c': {
+                'hips': {'node': 0}
+              }
+            }
+          }
+        },
+        'nodes': [<String, Object>{}],
+      }))['semantics'] as Map<String, Object>;
+      final set = ((semantics['skeletonMappings'] as Map)['items'] as List)
+          .single as Map;
+      expect(set['set'], 'a/b~c');
+      expect(set['pointer'],
+          '/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/a~1b~0c');
+    });
+
     test('counts expression kinds and suppressions', () async {
       final semantics = (await _validate(
               'test/ext/KHR_character/data/valid_complete.gltf'))['semantics']
