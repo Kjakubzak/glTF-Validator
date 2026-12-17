@@ -94,6 +94,15 @@
                             },
                             "message": {
                                 "type": "string"
+                            },
+                            "defaultSeverity": {
+                                "description": "The issue's default severity, present only in semantics mode and only when a configuration override changed `severity`. Uses the same values as `severity`.",
+                                "$ref": "#/definitions/nonNegativeInteger"
+                            },
+                            "specRef": {
+                                "description": "Spec line for a KHR_character-family issue, as `<ExtensionName>:<line>` at the revision in `semantics.specRevision`. Present only in semantics mode.",
+                                "type": "string",
+                                "pattern": "^KHR_[A-Za-z_]+:[1-9][0-9]*$"
                             }
                         },
                         "required": [
@@ -128,6 +137,10 @@
                 "messages",
                 "truncated"
             ]
+        },
+        "semantics": {
+            "description": "KHR_character semantic summary of the file. Present only in semantics mode (`-s`).",
+            "$ref": "khr-character-semantics-1.schema.json"
         },
         "info": {
             "type": "object",

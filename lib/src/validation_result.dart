@@ -19,6 +19,8 @@ import 'dart:math';
 import 'package:gltf/gltf.dart' show kGltfValidatorVersion;
 import 'package:gltf/src/base/members.dart';
 import 'package:gltf/src/errors.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/spec_refs.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/summary.dart';
 import 'package:gltf/src/gltf_reader.dart';
 import 'package:gltf/src/utils.dart';
 
@@ -28,8 +30,12 @@ class ValidationResult {
   final GltfReaderResult readerResult;
   final bool writeTimestamp;
 
+  /// Semantics mode adds `specRef` to KHR_character-family issues and a
+  /// `semantics` key with the X-1 summary.
+  final bool semantics;
+
   ValidationResult(this.uri, this.context, this.readerResult,
-      {this.writeTimestamp = true});
+      {this.writeTimestamp = true, this.semantics = false});
 
   Map<String, Object> toMap() {
     final map = <String, Object>{
@@ -47,7 +53,14 @@ class ValidationResult {
     final messages = List<Map<String, Object>>.generate(issues.length, (i) {
       final issue = issues[i];
       ++numIssues[issue.severity.index];
-      return issue.toMap();
+      final map = issue.toMap();
+      if (semantics) {
+        addToMapIfNotNull(map, 'specRef', characterSpecRefFor(issue));
+        if (issue.severity != issue.type.severity) {
+          map['defaultSeverity'] = issue.type.severity.index;
+        }
+      }
+      return map;
     }, growable: false);
 
     issuesMap['numErrors'] = numIssues[Severity.Error.index];
@@ -60,6 +73,13 @@ class ValidationResult {
     map['issues'] = issuesMap;
 
     addToMapIfNotNull(map, 'info', _getGltfInfoMap());
+
+    if (semantics) {
+      map['semantics'] = buildCharacterSemantics(readerResult, context,
+          fileName: uri?.pathSegments?.isNotEmpty == true
+              ? uri.pathSegments.last
+              : null);
+    }
 
     return map;
   }

@@ -24,6 +24,8 @@ import 'dart:math';
 import 'package:args/args.dart';
 import 'package:gltf/gltf.dart';
 import 'package:gltf/src/errors.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/html_report.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/summary.dart';
 import 'package:gltf/src/utils.dart';
 import 'package:isolate/isolate_runner.dart';
 import 'package:isolate/load_balancer.dart';
@@ -45,6 +47,8 @@ class ValidatorOptions {
   static const String kMessages = 'messages';
   static const String kStdout = 'stdout';
   static const String kThreads = 'threads';
+  static const String kSemantics = 'semantics';
+  static const String kHtml = 'html';
 
   static const String kConfig = 'config';
 
@@ -55,6 +59,8 @@ class ValidatorOptions {
   final bool printAll;
   final bool stdoutReport;
   final int threads;
+  final bool semantics;
+  final String html;
 
   ValidatorOptions(
       {this.validateResources = false,
@@ -63,16 +69,24 @@ class ValidatorOptions {
       this.messages = false,
       this.printAll = false,
       this.stdoutReport = false,
-      this.threads = 0});
+      this.threads = 0,
+      this.semantics = false,
+      this.html});
 
-  factory ValidatorOptions.fromArgs(ArgResults args) => ValidatorOptions(
-      validateResources: args[kValidateResources] == true,
-      messages: args[kMessages] == true,
-      writeTimestamp: args[kWriteTimestamp] == true,
-      absolutePath: args[kAbsolutePath] == true,
-      printAll: args[kAll] == true,
-      stdoutReport: args[kStdout] == true,
-      threads: max(int.tryParse((args[kThreads] ?? '') as String) ?? 0, 0));
+  factory ValidatorOptions.fromArgs(ArgResults args,
+          {bool configSemantics = false}) =>
+      ValidatorOptions(
+          validateResources: args[kValidateResources] == true,
+          messages: args[kMessages] == true,
+          writeTimestamp: args[kWriteTimestamp] == true,
+          absolutePath: args[kAbsolutePath] == true,
+          printAll: args[kAll] == true,
+          stdoutReport: args[kStdout] == true,
+          threads: max(int.tryParse((args[kThreads] ?? '') as String) ?? 0, 0),
+          semantics: args[kSemantics] == true ||
+              args[kHtml] != null ||
+              configSemantics,
+          html: args[kHtml] as String);
 }
 
 class ValidationTask {
@@ -83,8 +97,16 @@ class ValidationTask {
   ValidationTask(this.filename, this.validatorOptions, this.validationOptions);
 }
 
-ValidationOptions _getValidationOptionsFromYaml(String fileName) {
+class _Config {
+  final ValidationOptions validationOptions;
+  final bool semantics;
+
+  _Config(this.validationOptions, {this.semantics = false});
+}
+
+_Config _getConfigFromYaml(String fileName) {
   const kMaxIssues = 'max-issues';
+  const kSemantics = ValidatorOptions.kSemantics;
   const kIgnore = 'ignore';
   const kOnly = 'only';
   const kOverride = 'override';
@@ -175,11 +197,18 @@ ValidationOptions _getValidationOptionsFromYaml(String fileName) {
       abort("$kYamlError '$kOverride' must be a map.");
     }
 
-    return ValidationOptions(
-        maxIssues: maxIssues,
-        ignoredIssues: ignoredIssues,
-        onlyIssues: onlyIssues,
-        severityOverrides: severityOverrides);
+    final Object yamlSemantics = yaml[kSemantics];
+    if (yamlSemantics != null && yamlSemantics is! bool) {
+      abort("$kYamlError '$kSemantics' must be true or false.");
+    }
+
+    return _Config(
+        ValidationOptions(
+            maxIssues: maxIssues,
+            ignoredIssues: ignoredIssues,
+            onlyIssues: onlyIssues,
+            severityOverrides: severityOverrides),
+        semantics: yamlSemantics == true);
   } else {
     abort('$kYamlError document must be a map.');
   }
@@ -220,6 +249,17 @@ Future<void> run(List<String> args) async {
         abbr: 'c',
         help: 'YAML configuration file with validation options. '
             'See docs/config-example.yaml for details.')
+    ..addFlag(ValidatorOptions.kSemantics,
+        abbr: 's',
+        help: 'Add a KHR_character semantic summary (`semantics`) and spec '
+            'references (`specRef`) to the report, and print a short '
+            'summary to stderr. The summary describes the file only.',
+        defaultsTo: false)
+    ..addOption(ValidatorOptions.kHtml,
+        valueHelp: 'file',
+        help: 'Also write the KHR_character semantic report as one offline '
+            'HTML page to <file>. Implies --semantics. '
+            'This option cannot be used with directory input.')
     ..addOption(ValidatorOptions.kThreads,
         abbr: 'h',
         help: 'The number of threads for directory validation. '
@@ -249,19 +289,23 @@ Future<void> run(List<String> args) async {
   }
 
   final input = p.normalize(p.absolute(argResult.rest[0]));
-  ValidationOptions validationOptions;
-  final validatorOptions = ValidatorOptions.fromArgs(argResult);
-
   final Object configFile = argResult[ValidatorOptions.kConfig];
-  if (configFile is String) {
-    validationOptions = _getValidationOptionsFromYaml(configFile);
-  }
+  final config = configFile is String ? _getConfigFromYaml(configFile) : null;
+  final validationOptions = config?.validationOptions;
+  final validatorOptions = ValidatorOptions.fromArgs(argResult,
+      configSemantics: config?.semantics ?? false);
 
   if (FileSystemEntity.isDirectorySync(input) &&
       Directory(input).statSync().type == FileSystemEntityType.directory) {
     if (validatorOptions.stdoutReport) {
       errPipe.write('Directory input cannot be used with '
           '--${ValidatorOptions.kStdout}.\n\n');
+      exitCode = kErrorCode;
+      return;
+    }
+    if (validatorOptions.html != null) {
+      errPipe.write('--${ValidatorOptions.kHtml} cannot be used with '
+          'directory input.\n\n');
       exitCode = kErrorCode;
       return;
     }
@@ -367,7 +411,8 @@ Future<bool> _processFile(ValidationTask task) async {
           : p.relative(task.filename, from: _cwd)),
       context,
       readerResult,
-      writeTimestamp: opts.writeTimestamp);
+      writeTimestamp: opts.writeTimestamp,
+      semantics: opts.semantics);
 
   if (readerResult?.gltf != null && opts.validateResources) {
     final resourcesLoader =
@@ -409,16 +454,36 @@ Future<bool> _processFile(ValidationTask task) async {
       writeIssues(hints, 'Hints');
     }
   }
+
+  final report = validationResult.toMap();
+  if (opts.semantics) {
+    sb
+      ..write(
+          characterSemanticsText(report['semantics'] as Map<String, Object>))
+      ..write('\n');
+  }
   errPipe.write(sb.toString());
 
-  final reportString =
-      const JsonEncoder.withIndent('    ').convert(validationResult.toMap());
+  final reportString = const JsonEncoder.withIndent('    ').convert(report);
 
   if (task.validatorOptions.stdoutReport) {
     outPipe.writeln(reportString);
   } else {
     await File('${task.filename}.report.json')
         .writeAsString(reportString, flush: true);
+  }
+
+  if (opts.html != null) {
+    final name = p.basename(opts.html);
+    try {
+      await File(opts.html)
+          .writeAsString(renderSemanticReportHtml(report), flush: true);
+    } on FileSystemException catch (e) {
+      errPipe.write('Cannot write the HTML report $name: '
+          '${e.osError?.message ?? e.message}\n');
+      return true;
+    }
+    errPipe.write('HTML report: $name\n');
   }
 
   return errors.isNotEmpty;

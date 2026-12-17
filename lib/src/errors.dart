@@ -1049,6 +1049,8 @@ class Issue {
 
   Severity get severity => severityOverride ?? type.severity;
 
+  List<Object> get args => List<Object>.unmodifiable(_args ?? const <Object>[]);
+
   @override
   int get hashCode => toString().hashCode;
 

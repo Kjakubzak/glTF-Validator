@@ -35,7 +35,11 @@ class GltfReaderResult {
   final Gltf gltf;
   final Uint8List buffer;
 
-  GltfReaderResult(this.mimeType, this.gltf, this.buffer);
+  /// The decoded JSON object the asset was read from, kept for reports that
+  /// quote the file verbatim.
+  final Map<String, Object> json;
+
+  GltfReaderResult(this.mimeType, this.gltf, this.buffer, {this.json});
 }
 
 abstract class GltfReader {
@@ -147,7 +151,8 @@ class GltfJsonReader implements GltfReader {
       if (result is Map<String, Object>) {
         try {
           final root = Gltf.fromMap(result, _context);
-          _completer.complete(GltfReaderResult(mimeType, root, null));
+          _completer
+              .complete(GltfReaderResult(mimeType, root, null, json: result));
         } on IssuesLimitExceededException catch (_) {
           _abort();
         }
@@ -221,7 +226,7 @@ class GltfJsonReader implements GltfReader {
     if (parsedJson is Map<String, Object>) {
       try {
         final root = Gltf.fromMap(parsedJson, context);
-        return GltfReaderResult(_kMimeType, root, null);
+        return GltfReaderResult(_kMimeType, root, null, json: parsedJson);
       } on IssuesLimitExceededException catch (_) {
         return null;
       }

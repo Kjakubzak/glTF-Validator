@@ -151,3 +151,47 @@ test('blend threshold warns while custom tokens stay valid', async () => {
   assert.equal(report.issues.numErrors, 0);
   assert(report.issues.messages.some(m => m.code === 'KHR_CHARACTER_SUPPRESSION_IGNORED_THRESHOLD' && m.severity === 1));
 });
+
+test('semantics stays off unless asked for', async () => {
+  for (const bytes of [false, true]) {
+    const legacy = asset();
+    legacy.extensions.KHR_character = {};
+    const report = await check(legacy, bytes);
+    assert.equal(report.semantics, undefined);
+    assert.equal(report.semanticsHtml, undefined);
+    assert(report.issues.messages.every(m => m.specRef === undefined));
+  }
+});
+
+test('semantics: true adds the summary and spec references', async () => {
+  const legacy = asset();
+  legacy.extensions.KHR_character = {};
+  const report = await validator.validateString(JSON.stringify(legacy),
+    { uri: 'dir/legacy.gltf', writeTimestamp: false, semantics: true });
+  assert.equal(report.semantics.schema, 'khr-character-semantics/1');
+  assert.equal(report.semantics.tool, 'validator');
+  assert.equal(report.semantics.file.name, 'legacy.gltf');
+  assert.equal(report.semantics.designation.legacyObject, true);
+  const [issue] = report.issues.messages.filter(m => m.severity === 0);
+  assert.equal(issue.specRef, 'KHR_character:39');
+  assert.equal(report.semanticsHtml, undefined);
+});
+
+test('semanticsHtml: true also returns the offline page', async () => {
+  const report = await validator.validateBytes(
+    new Uint8Array(fs.readFileSync(path.join(__dirname, '../test/semantics/data/SC-Body.glb'))),
+    { uri: 'SC-Body.glb', writeTimestamp: false, semanticsHtml: true });
+  assert.equal(report.semantics.tool, 'validator');
+  assert.equal(typeof report.semanticsHtml, 'string');
+  assert(report.semanticsHtml.startsWith('<!DOCTYPE html>'));
+  assert(report.semanticsHtml.includes('id="khr-semantic-report"'));
+  assert(report.semanticsHtml.includes('"file":"SC-Body.glb"'));
+  assert(!/<script[^>]+src=/.test(report.semanticsHtml));
+});
+
+test('semantics options must be booleans', async () => {
+  for (const key of ['semantics', 'semanticsHtml']) {
+    await assert.rejects(validator.validateString(JSON.stringify(asset()), { [key]: 'yes' }),
+      new RegExp(`options.${key}: Value must be a boolean`));
+  }
+});

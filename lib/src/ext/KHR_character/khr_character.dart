@@ -5,6 +5,8 @@
 library gltf.extensions.khr_character;
 
 import 'package:gltf/src/base/gltf_property.dart';
+import 'package:gltf/src/ext/KHR_character/semantics/spec_refs.dart'
+    show kMatrixNodeArgument;
 import 'package:gltf/src/ext/extensions.dart';
 
 const String KHR_CHARACTER = 'KHR_character';
@@ -471,7 +473,8 @@ class KhrCharacterExpressionEntry extends GltfProperty {
                 _pointerNode(gltf, pointer)?.matrix != null) {
               context.addIssue(
                   LinkError.khrCharacterExpressionNonConcreteTarget,
-                  name: TARGET);
+                  name: TARGET,
+                  args: [kMatrixNodeArgument]);
             }
           } else if (target.extensions.isNotEmpty) {
             _hasIncompleteTargets = true;
