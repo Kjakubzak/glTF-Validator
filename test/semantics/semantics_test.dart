@@ -333,6 +333,28 @@ void main() {
           contains("Camera hints: node 20 'portrait' -> node 5."));
     });
 
+    test('semantics: true in a -c config turns semantics on', () async {
+      final dir = Directory.systemTemp.createTempSync('khr_config_');
+      try {
+        final on = File('${dir.path}/on.yaml')
+          ..writeAsStringSync('semantics: true\n');
+        await cmd_line.run(['-c', on.path, '-o', '$_data/SC-Body.glb']);
+        final report = jsonDecode(out.toString()) as Map<String, Object>;
+        expect(report, contains('semantics'));
+        expect(err.toString(), contains('KHR_character semantics'));
+
+        out.clear();
+        err.clear();
+        final off = File('${dir.path}/off.yaml')
+          ..writeAsStringSync('semantics: false\nmax-issues: 0\n');
+        await cmd_line.run(['-c', off.path, '-o', '$_data/SC-Body.glb']);
+        expect(out.toString(),
+            File('$_data/SC-Body.glb.default-report.json').readAsStringSync());
+      } finally {
+        dir.deleteSync(recursive: true);
+      }
+    });
+
     test('--semantics is the long form', () async {
       await cmd_line.run(['--semantics', '-o', '$_data/VH-Primitive.glb']);
       final report = jsonDecode(out.toString()) as Map<String, Object>;

@@ -73,16 +73,20 @@ class ValidatorOptions {
       this.semantics = false,
       this.html});
 
-  factory ValidatorOptions.fromArgs(ArgResults args) => ValidatorOptions(
-      validateResources: args[kValidateResources] == true,
-      messages: args[kMessages] == true,
-      writeTimestamp: args[kWriteTimestamp] == true,
-      absolutePath: args[kAbsolutePath] == true,
-      printAll: args[kAll] == true,
-      stdoutReport: args[kStdout] == true,
-      threads: max(int.tryParse((args[kThreads] ?? '') as String) ?? 0, 0),
-      semantics: args[kSemantics] == true || args[kHtml] != null,
-      html: args[kHtml] as String);
+  factory ValidatorOptions.fromArgs(ArgResults args,
+          {bool configSemantics = false}) =>
+      ValidatorOptions(
+          validateResources: args[kValidateResources] == true,
+          messages: args[kMessages] == true,
+          writeTimestamp: args[kWriteTimestamp] == true,
+          absolutePath: args[kAbsolutePath] == true,
+          printAll: args[kAll] == true,
+          stdoutReport: args[kStdout] == true,
+          threads: max(int.tryParse((args[kThreads] ?? '') as String) ?? 0, 0),
+          semantics: args[kSemantics] == true ||
+              args[kHtml] != null ||
+              configSemantics,
+          html: args[kHtml] as String);
 }
 
 class ValidationTask {
@@ -93,8 +97,16 @@ class ValidationTask {
   ValidationTask(this.filename, this.validatorOptions, this.validationOptions);
 }
 
-ValidationOptions _getValidationOptionsFromYaml(String fileName) {
+class _Config {
+  final ValidationOptions validationOptions;
+  final bool semantics;
+
+  _Config(this.validationOptions, {this.semantics = false});
+}
+
+_Config _getConfigFromYaml(String fileName) {
   const kMaxIssues = 'max-issues';
+  const kSemantics = ValidatorOptions.kSemantics;
   const kIgnore = 'ignore';
   const kOnly = 'only';
   const kOverride = 'override';
@@ -185,11 +197,18 @@ ValidationOptions _getValidationOptionsFromYaml(String fileName) {
       abort("$kYamlError '$kOverride' must be a map.");
     }
 
-    return ValidationOptions(
-        maxIssues: maxIssues,
-        ignoredIssues: ignoredIssues,
-        onlyIssues: onlyIssues,
-        severityOverrides: severityOverrides);
+    final Object yamlSemantics = yaml[kSemantics];
+    if (yamlSemantics != null && yamlSemantics is! bool) {
+      abort("$kYamlError '$kSemantics' must be true or false.");
+    }
+
+    return _Config(
+        ValidationOptions(
+            maxIssues: maxIssues,
+            ignoredIssues: ignoredIssues,
+            onlyIssues: onlyIssues,
+            severityOverrides: severityOverrides),
+        semantics: yamlSemantics == true);
   } else {
     abort('$kYamlError document must be a map.');
   }
@@ -270,13 +289,11 @@ Future<void> run(List<String> args) async {
   }
 
   final input = p.normalize(p.absolute(argResult.rest[0]));
-  ValidationOptions validationOptions;
-  final validatorOptions = ValidatorOptions.fromArgs(argResult);
-
   final Object configFile = argResult[ValidatorOptions.kConfig];
-  if (configFile is String) {
-    validationOptions = _getValidationOptionsFromYaml(configFile);
-  }
+  final config = configFile is String ? _getConfigFromYaml(configFile) : null;
+  final validationOptions = config?.validationOptions;
+  final validatorOptions = ValidatorOptions.fromArgs(argResult,
+      configSemantics: config?.semantics ?? false);
 
   if (FileSystemEntity.isDirectorySync(input) &&
       Directory(input).statSync().type == FileSystemEntityType.directory) {

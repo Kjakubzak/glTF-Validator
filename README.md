@@ -116,7 +116,7 @@ With `-s`, the report gains a `semantics` key in the shared `khr-character-seman
 
 `--html <file>` also writes the summary and the issues as one self-contained HTML page: no network access, inline CSS and JavaScript, and links only to the pinned spec lines. It shows file names only. The page is rendered from `lib/src/ext/KHR_character/semantics/semantic-report.html`, a standalone template that other tools can vendor with `debug-tokens.json` (`khr-debug-tokens/1`); after editing either file, run `dart run grinder semantic-assets` to regenerate the embedded copy.
 
-In the drag-and-drop web tool, tick **Add the KHR_character semantic report** before choosing a file: the JSON report then includes `semantics`, and a link opens the same HTML page. The npm package takes `semantics: true` (see `node/README.md`).
+In the drag-and-drop web tool, tick **Add the KHR_character semantic report** before choosing a file: the JSON report then includes `semantics`, and a link opens the same HTML page. The npm package takes `semantics: true`, and `semanticsHtml: true` returns the HTML page as `semanticsHtml` on the result (see `node/README.md`). A `-c` YAML config can also turn the mode on with `semantics: true` (see `docs/config-example.yaml`).
 
 ```text
 dart run bin/gltf_validator.dart -s --html character.report.html character.glb

@@ -25,6 +25,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:gltf/gltf.dart';
+import 'package:gltf/khr_character_semantics.dart'
+    show renderSemanticReportHtml;
 import 'package:gltf/src/errors.dart';
 import 'package:js/js.dart';
 import 'package:js/js_util.dart';
@@ -70,6 +72,8 @@ abstract class _JSValidationOptions {
   external bool get writeTimestamp;
 
   external bool get semantics;
+
+  external bool get semanticsHtml;
 
   external int get maxIssues;
 
@@ -190,6 +194,10 @@ Future<Map<String, Object>> _validateResourcesAndGetReport(
     if (options.semantics != null && options.semantics is! bool) {
       throw ArgumentError('options.semantics: Value must be a boolean.');
     }
+
+    if (options.semanticsHtml != null && options.semanticsHtml is! bool) {
+      throw ArgumentError('options.semanticsHtml: Value must be a boolean.');
+    }
   }
 
   if (result?.gltf != null) {
@@ -197,10 +205,15 @@ Future<Map<String, Object>> _validateResourcesAndGetReport(
         _getResourcesLoader(context, result, externalResourceFunction);
     await loader.load();
   }
-  return ValidationResult(uri, context, result,
+  final html = options?.semanticsHtml ?? false;
+  final report = ValidationResult(uri, context, result,
           writeTimestamp: options?.writeTimestamp ?? true,
-          semantics: options?.semantics ?? false)
+          semantics: (options?.semantics ?? false) || html)
       .toMap();
+  if (html) {
+    report['semanticsHtml'] = renderSemanticReportHtml(report);
+  }
+  return report;
 }
 
 Uri _getUri(Object uri) {

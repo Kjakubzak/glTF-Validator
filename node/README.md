@@ -61,6 +61,7 @@ validator.validateBytes(new Uint8Array(asset), {
     onlyIssues: ['ACCESSOR_INVALID_FLOAT'], // only consider ACCESSOR_INVALID_FLOAT an issue. Cannot be used along with ignoredIssues.
     severityOverrides: { 'ACCESSOR_INDEX_TRIANGLE_DEGENERATE': 0 }, // treat degenerate triangles as errors
     semantics: true, // add the KHR_character semantic summary (`semantics`) and `specRef` on family issues
+    semanticsHtml: true, // implies `semantics`; the result also gets `semanticsHtml`, the offline HTML report page
     externalResourceFunction: (uri) =>
         new Promise((resolve, reject) => {
             uri = path.resolve(path.dirname(fullpath), decodeURIComponent(uri));
