@@ -62,6 +62,18 @@ test('issue codes break only after underscores', () => {
   assert.deepEqual([...L.codeParts('IO')], ['IO']);
 });
 
+test('pointers break only after slashes, keeping the leading slash with the first token', () => {
+  const ptr = '/extensions/KHR_character_expression/expressions/12/animation';
+  assert.deepEqual([...L.pointerParts(ptr)],
+    ['/extensions/', 'KHR_character_expression/', 'expressions/', '12/', 'animation']);
+  assert.equal(L.pointerParts(ptr).join(''), ptr);
+  assert.deepEqual([...L.pointerParts('/nodes/0')], ['/nodes/', '0']);
+  assert.deepEqual([...L.pointerParts('/meshes/0/extras/a~1b/')], ['/meshes/', '0/', 'extras/', 'a~1b/']);
+  assert.deepEqual([...L.pointerParts('/extras//x')], ['/extras/', '/', 'x']);
+  assert.deepEqual([...L.pointerParts('/')], ['/']);
+  assert.deepEqual([...L.pointerParts('')], ['']);
+});
+
 test('only cells holding a long unbroken run may break anywhere in print', () => {
   assert.equal(L.longRun('brow_inner_raise_L'), false);
   assert.equal(L.longRun('/extensions/KHR_character_expression/expressions/12'), true);
@@ -160,6 +172,15 @@ test('the page script renders every committed golden without errors', () => {
     assert.match(byId.issues.textContent, /VALIDATOR/, name);
     assert.match(byId.footer.textContent, /three\.js viewer's Debug mode/, name);
     assert.match(byId['khr-token-vars'].textContent, /--tk-bg:#15171C;/, name);
+    const ptrs = byId.issues.all().filter(e => e.attrs.class === 'ptr');
+    assert.deepEqual(ptrs.map(e => e.textContent), messages.map(m => m.pointer), name);
+    for (const ptr of ptrs) {
+      // Text and <wbr> alternate, and every text part but the last ends in "/".
+      ptr.children.forEach((c, k) => assert.equal(c instanceof Node && c.tagName === 'WBR', k % 2 === 1, name));
+      const texts = ptr.children.filter((c, k) => k % 2 === 0).map(c => c.textContent);
+      assert(texts.slice(0, -1).every(t => t.endsWith('/')), name);
+      assert.equal(texts.length, ptr.textContent.split('/').length - 1, name);
+    }
     const nodes = byId.suppression.all().filter(e => e.attrs.class === 'node');
     // A nested svg clips the name to its box, whatever the glyph widths.
     assert(nodes.every(n => n.children.some(c => c.tagName === 'SVG')), name);

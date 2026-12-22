@@ -149,6 +149,19 @@ void main() {
           t.substring(0, t.indexOf('</head>')), contains('familyExtensions'));
     });
 
+    test('pointers break after slashes, not mid-token', () {
+      const t = kSemanticReportTemplate;
+      final ptr = RegExp(r'\n\.ptr \{([^}]*)\}').firstMatch(t).group(1);
+      expect(ptr, contains('overflow-wrap: break-word;'));
+      expect(ptr, contains('word-break: normal;'));
+      expect(ptr, isNot(contains('anywhere')));
+      expect(
+          t,
+          contains('h("span", { "class": "ptr" }, '
+              'breakAfter(KHR_LOGIC.pointerParts(i.pointer)))'));
+      expect(t, contains('[part, h("wbr")]'));
+    });
+
     test('vendored tokens drive the theme variables', () {
       final root = RegExp(r'\n:root \{(.*?)\n\}', dotAll: true)
           .firstMatch(kSemanticReportTemplate)

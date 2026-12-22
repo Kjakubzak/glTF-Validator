@@ -213,7 +213,9 @@ ul.plain { margin: 0; padding-left: 18px; }
 ul.plain li { margin: 2px 0; }
 .issue-group { margin-top: 14px; }
 .issue-group h3 { display: flex; align-items: baseline; gap: 8px; margin-top: 0; }
-.ptr { font-family: var(--mono); font-size: 11.5px; color: var(--text2); overflow-wrap: anywhere; display: inline-block; min-width: 16ch; }
+/* Unlike anywhere, break-word leaves the cell's min-content alone, so it only cuts a
+   pointer segment wider than the cell; otherwise lines break at the <wbr> after "/". */
+.ptr { font-family: var(--mono); font-size: 11.5px; color: var(--text2); overflow-wrap: break-word; word-break: normal; display: inline-block; min-width: 16ch; }
 .issue-group code { word-break: normal; overflow-wrap: normal; }
 .issue-group td:nth-child(2) { min-width: 17ch; }
 .issue-group .specq { font-size: 0.92em; }
@@ -356,6 +358,12 @@ noscript { display: block; padding: 24px; }
       return "custom " + type + ": contributes 0 unless a supported companion defines it";
     }
     function codeParts(code) { return str(code).match(/[^_]+_?|_/g) || [""]; }
+    // Each part ends at a "/"; the leading "/" stays with the first token.
+    function pointerParts(pointer) {
+      var parts = str(pointer).match(/[^\/]*\/|[^\/]+$/g) || [""];
+      if (parts.length > 1 && parts[0] === "/") { parts.splice(0, 2, "/" + parts[1]); }
+      return parts;
+    }
     function dedupeNotes(notes) {
       var seen = {};
       return notes.filter(function (n) {
@@ -368,7 +376,7 @@ noscript { display: block; padding: 24px; }
     function graphMode(edgeCount, nodeCount) { return edgeCount > 60 || nodeCount > 80 ? "table" : "graph"; }
     function longRun(text) { return /\S{41}/.test(str(text)); }
     return { classify: classify, countIssues: countIssues, headline: headline, navCurrent: navCurrent,
-      edgeText: edgeText, codeParts: codeParts, dedupeNotes: dedupeNotes, graphMode: graphMode,
+      edgeText: edgeText, codeParts: codeParts, pointerParts: pointerParts, dedupeNotes: dedupeNotes, graphMode: graphMode,
       longRun: longRun };
   })();
   /* </logic> */
@@ -467,6 +475,7 @@ noscript { display: block; padding: 24px; }
   function hostChip(ref) {
     return h("span", { "class": "chip host", title: "Left to the host" + (ref ? " by " + ref : "") }, "HOST-DEFINED");
   }
+  function breakAfter(parts) { return parts.map(function (part, k) { return k < parts.length - 1 ? [part, h("wbr")] : part; }); }
   function absent(text) { return h("span", { "class": "chip absent" }, text || "—"); }
 
   function specLink(ref) {
@@ -986,10 +995,9 @@ noscript { display: block; padding: 24px; }
               return h("span", { "class": "chip sev" }, (GLYPH[i.severity] || "") + " " + str(i.severity).toUpperCase());
             }, sort: function (i) { return SEV.indexOf(i.severity); } },
           { label: "Code", render: function (i) {
-              var parts = KHR_LOGIC.codeParts(i.code);
-              return h("code", null, parts.map(function (part, k) { return k < parts.length - 1 ? [part, h("wbr")] : part; }));
+              return h("code", null, breakAfter(KHR_LOGIC.codeParts(i.code)));
             }, sort: function (i) { return str(i.code); } },
-          { label: "Where", render: function (i) { return i.pointer !== undefined ? h("span", { "class": "ptr" }, str(i.pointer)) : i.offset !== undefined ? h("span", { "class": "ptr" }, "@" + i.offset) : absent(); } },
+          { label: "Where", render: function (i) { return i.pointer !== undefined ? h("span", { "class": "ptr" }, breakAfter(KHR_LOGIC.pointerParts(i.pointer))) : i.offset !== undefined ? h("span", { "class": "ptr" }, "@" + i.offset) : absent(); } },
           { label: "Message", render: function (i) {
               var q = i.specRef ? obj(data.specQuotes)[i.specRef] : null;
               return h("div", null, str(i.message), q ? h("div", { "class": "specq" }, "Spec: “" + q.replace(/\*\*/g, "").replace(/`/g, "") + "”") : null);
