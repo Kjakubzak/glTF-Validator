@@ -23,6 +23,6 @@
     },
     "scripts": {
         "docs": "documentation readme index.js --quiet=true --shallow -f md --section=API --readme-file ../build/node/README.md",
-        "test": "node --test test-character.cjs"
+        "test": "node --test test-character.cjs test-semantic-report.cjs"
     }
 }

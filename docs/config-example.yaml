@@ -12,3 +12,6 @@ only:
 # Map of overridden severities. 0 - Error, 1 - Warning, 2 - Info, 3 - Hint
 override:
  ACCESSOR_INDEX_TRIANGLE_DEGENERATE: 0
+# Add the KHR_character semantic summary (`semantics`) and `specRef` fields,
+# like the -s option.
+semantics: false

@@ -92,6 +92,20 @@ html, body {
     border-color: #aaa;
 }
 
+#semanticsOption {
+    font-size: 15px;
+}
+
+#semanticReport {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 4px;
+    background: #0072B2;
+    color: #FFFFFF;
+    font-size: 15px;
+    text-decoration: none;
+}
+
 #inputLink {
     border-bottom: 2px #555 dashed;
     cursor: pointer;
