@@ -155,12 +155,16 @@ test('the page script renders every committed golden without errors', () => {
   const sections = ['summary', 'designation', 'animations', 'expressions', 'suppression', 'mapping',
     'skeleton', 'poses', 'hints', 'issues', 'notes', 'footer'];
   let graphs = 0;
+  const longName = 'jaw_open_'.repeat(21);
   for (const name of fs.readdirSync(goldens)) {
     const semantics = JSON.parse(fs.readFileSync(path.join(goldens, name), 'utf8'));
     const messages = [
       { code: 'KHR_CHARACTER_LEGACY_OBJECT', severity: 0, pointer: '/extensions/KHR_character', message: 'm', specRef: 'KHR_character:39' },
       { code: 'IO_ERROR', severity: 0, pointer: '/buffers/0/uri', message: 'Resource not found (missing.bin).' },
       { code: 'NODE_EMPTY', severity: 0, defaultSeverity: 2, pointer: '/nodes/0', message: 'Empty node encountered.' },
+      { code: 'NODE_EMPTY', severity: 2, pointer: '', message: 'Root.' },
+      { code: 'NODE_EMPTY', severity: 2, pointer: '/meshes/0/extras/', message: 'Trailing slash.' },
+      { code: 'NODE_EMPTY', severity: 2, pointer: `/meshes/0/extras/${longName}/0`, message: 'Long name.' },
     ];
     const data = { file: semantics.file.name, semantics, toolIssueCodes: ['IO_ERROR'], specQuotes: {},
       report: { validatorVersion: 'test', issues: { messages } } };
@@ -174,13 +178,19 @@ test('the page script renders every committed golden without errors', () => {
     assert.match(byId['khr-token-vars'].textContent, /--tk-bg:#15171C;/, name);
     const ptrs = byId.issues.all().filter(e => e.attrs.class === 'ptr');
     assert.deepEqual(ptrs.map(e => e.textContent), messages.map(m => m.pointer), name);
-    for (const ptr of ptrs) {
-      // Text and <wbr> alternate, and every text part but the last ends in "/".
+    for (const [k, ptr] of ptrs.entries()) {
+      const pointer = messages[k].pointer;
+      // Parts and <wbr> alternate, and every part but the last ends in "/".
       ptr.children.forEach((c, k) => assert.equal(c instanceof Node && c.tagName === 'WBR', k % 2 === 1, name));
-      const texts = ptr.children.filter((c, k) => k % 2 === 0).map(c => c.textContent);
+      const parts = ptr.children.filter((c, k) => k % 2 === 0);
+      const texts = parts.map(c => c.textContent);
       assert(texts.slice(0, -1).every(t => t.endsWith('/')), name);
-      assert.equal(texts.length, ptr.textContent.split('/').length - 1, name);
+      assert.equal(texts.join(''), pointer, name);
+      assert.equal(texts.length, L.pointerParts(pointer).length, name);
+      // Only a part with a long unbroken run sits in a span that may break anywhere.
+      parts.forEach(c => assert.equal(c.tagName === 'SPAN' && c.attrs.class === 'longseg', L.longRun(c.textContent), name));
     }
+    assert(ptrs.some(p => p.children.some(c => c.attrs && c.attrs.class === 'longseg')), name);
     const nodes = byId.suppression.all().filter(e => e.attrs.class === 'node');
     // A nested svg clips the name to its box, whatever the glyph widths.
     assert(nodes.every(n => n.children.some(c => c.tagName === 'SVG')), name);

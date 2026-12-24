@@ -213,9 +213,11 @@ ul.plain { margin: 0; padding-left: 18px; }
 ul.plain li { margin: 2px 0; }
 .issue-group { margin-top: 14px; }
 .issue-group h3 { display: flex; align-items: baseline; gap: 8px; margin-top: 0; }
-/* Unlike anywhere, break-word leaves the cell's min-content alone, so it only cuts a
-   pointer segment wider than the cell; otherwise lines break at the <wbr> after "/". */
+/* Unlike anywhere, break-word leaves the cell's min-content alone, so lines break only
+   at the <wbr> after "/". That lets one long segment widen the table past its wrapper,
+   so a segment with a long unbroken run is wrapped in .longseg, which may break anywhere. */
 .ptr { font-family: var(--mono); font-size: 11.5px; color: var(--text2); overflow-wrap: break-word; word-break: normal; display: inline-block; min-width: 16ch; }
+.ptr .longseg { overflow-wrap: anywhere; }
 .issue-group code { word-break: normal; overflow-wrap: normal; }
 .issue-group td:nth-child(2) { min-width: 17ch; }
 .issue-group .specq { font-size: 0.92em; }
@@ -475,6 +477,7 @@ noscript { display: block; padding: 24px; }
   function hostChip(ref) {
     return h("span", { "class": "chip host", title: "Left to the host" + (ref ? " by " + ref : "") }, "HOST-DEFINED");
   }
+  function longSegment(part) { return KHR_LOGIC.longRun(part) ? h("span", { "class": "longseg" }, part) : part; }
   function breakAfter(parts) { return parts.map(function (part, k) { return k < parts.length - 1 ? [part, h("wbr")] : part; }); }
   function absent(text) { return h("span", { "class": "chip absent" }, text || "—"); }
 
@@ -997,7 +1000,7 @@ noscript { display: block; padding: 24px; }
           { label: "Code", render: function (i) {
               return h("code", null, breakAfter(KHR_LOGIC.codeParts(i.code)));
             }, sort: function (i) { return str(i.code); } },
-          { label: "Where", render: function (i) { return i.pointer !== undefined ? h("span", { "class": "ptr" }, breakAfter(KHR_LOGIC.pointerParts(i.pointer))) : i.offset !== undefined ? h("span", { "class": "ptr" }, "@" + i.offset) : absent(); } },
+          { label: "Where", render: function (i) { return i.pointer !== undefined ? h("span", { "class": "ptr" }, breakAfter(KHR_LOGIC.pointerParts(i.pointer).map(longSegment))) : i.offset !== undefined ? h("span", { "class": "ptr" }, "@" + i.offset) : absent(); } },
           { label: "Message", render: function (i) {
               var q = i.specRef ? obj(data.specQuotes)[i.specRef] : null;
               return h("div", null, str(i.message), q ? h("div", { "class": "specq" }, "Spec: “" + q.replace(/\*\*/g, "").replace(/`/g, "") + "”") : null);

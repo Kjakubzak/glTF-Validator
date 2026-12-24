@@ -158,8 +158,21 @@ void main() {
       expect(
           t,
           contains('h("span", { "class": "ptr" }, '
-              'breakAfter(KHR_LOGIC.pointerParts(i.pointer)))'));
+              'breakAfter(KHR_LOGIC.pointerParts(i.pointer)'));
       expect(t, contains('[part, h("wbr")]'));
+    });
+
+    test('a pointer segment too long for the cell may break anywhere', () {
+      const t = kSemanticReportTemplate;
+      expect(t, contains('\n.ptr .longseg { overflow-wrap: anywhere; }'));
+      expect(
+          t,
+          contains('breakAfter(KHR_LOGIC.pointerParts(i.pointer)'
+              '.map(longSegment))'));
+      expect(
+          t,
+          contains('return KHR_LOGIC.longRun(part) '
+              '? h("span", { "class": "longseg" }, part) : part;'));
     });
 
     test('vendored tokens drive the theme variables', () {
