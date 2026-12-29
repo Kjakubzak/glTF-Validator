@@ -114,7 +114,7 @@ section li { overflow-wrap: anywhere; }
 .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 14px; align-items: center; font-size: 12px; color: var(--text2); }
 .legend .item { display: inline-flex; gap: 6px; align-items: center; }
 
-/* Class chips: words carry the meaning, colour and shape are second cues. */
+/* Class chips: the word gives the meaning. Colour and shape give the same information again. */
 .chip {
   display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border-radius: 999px;
   font-size: var(--small); font-weight: 600; letter-spacing: 0.03em; line-height: 18px; white-space: nowrap;
@@ -468,14 +468,14 @@ noscript { display: block; padding: 24px; }
       var oct = s("svg", { "class": "oct", viewBox: "0 0 12 12", width: 12, height: 12, "aria-hidden": "true" },
         s("polygon", { points: "3.5,0.5 8.5,0.5 11.5,3.5 11.5,8.5 8.5,11.5 3.5,11.5 0.5,8.5 0.5,3.5", fill: "#FFFFFF" }),
         s("path", { d: "M4,4 L8,8 M8,4 L4,8", stroke: "var(--violation)", "stroke-width": 1.8, "stroke-linecap": "round" }));
-      return h("span", { "class": "chip violation", title: title || "Breaks a spec MUST" }, oct, h("span", { "class": "sr" }, "✖ "), String(label).replace(/^✖\s*/, ""));
+      return h("span", { "class": "chip violation", title: title || "Does not obey a spec MUST" }, oct, h("span", { "class": "sr" }, "✖ "), String(label).replace(/^✖\s*/, ""));
     }
     return h("span", { "class": "chip " + cls, title: title || null }, h("span", { "class": "shape", "aria-hidden": "true" }), label);
   }
   function fileChip() { return chip("file", "FILE", "In the file"); }
   function calcChip(inputs) { return chip("spec-calc", "SPEC-CALC", "Spec formula" + (inputs ? " (inputs: " + inputs + ")" : "")); }
   function hostChip(ref) {
-    return h("span", { "class": "chip host", title: "Left to the host" + (ref ? " by " + ref : "") }, "HOST-DEFINED");
+    return h("span", { "class": "chip host", title: "The host decides" + (ref ? " (" + ref + ")" : "") }, "HOST-DEFINED");
   }
   function longSegment(part) { return KHR_LOGIC.longRun(part) ? h("span", { "class": "longseg" }, part) : part; }
   function breakAfter(parts) { return parts.map(function (part, k) { return k < parts.length - 1 ? [part, h("wbr")] : part; }); }
@@ -606,10 +606,10 @@ noscript { display: block; padding: 24px; }
     var legend = h("div", { "class": "legend", "aria-label": "Legend" },
       h("span", { "class": "item" }, fileChip(), "In the file"),
       h("span", { "class": "item" }, calcChip(), "Spec formula of the file"),
-      h("span", { "class": "item" }, chip("violation", "✖ SPEC"), "Breaks a spec MUST"),
-      h("span", { "class": "item" }, hostChip(), "Left to the host"),
+      h("span", { "class": "item" }, chip("violation", "✖ SPEC"), "Does not obey a spec MUST"),
+      h("span", { "class": "item" }, hostChip(), "The host decides"),
       h("span", { "class": "item" }, h("span", { "class": "chip tool" }, "⚠ VALIDATOR"), "The validator could not check something"),
-      h("span", { "class": "item" }, absent("n/a"), "not in file"));
+      h("span", { "class": "item" }, absent("n/a"), "Not in the file, or ignored"));
     append(root, title, facts,
       h("div", { "class": "banner fileonly" },
         "This report is file-only: this validator runs no host. Nothing on this page is runtime behaviour, and there is no tool-made or app-choice layer."),
@@ -1067,40 +1067,40 @@ noscript { display: block; padding: 24px; }
 const String kDebugTokensJson = r'''{
   "version": "khr-debug-tokens/1",
   "specRevision": "d854c22f",
-  "note": "One visual vocabulary for every KHR_character debug view. Words carry the meaning; colour and shape are second cues. Okabe-Ito colour-blind-safe palette.",
+  "note": "One visual vocabulary for all KHR_character debug views. The word gives the meaning. Colour and shape give the same information again. The palette is Okabe-Ito, which is safe for colour-blind readers.",
   "classes": {
     "file":      { "legend": "In the file",                "badge": "FILE",         "fill": "#0072B2", "text": "#56B4E9", "textOnFill": "#FFFFFF", "shape": "circle",          "line": "solid",  "layer": "file" },
     "specCalc":  { "legend": "Spec formula (inputs: ...)", "badge": "SPEC-CALC",    "fill": "#0072B2", "text": "#56B4E9", "textOnFill": "#FFFFFF", "shape": "dashed-circle",   "line": "dashed", "layer": "spec-calc", "italic": true, "fillStyle": "outline" },
     "derived":   { "legend": "Made by {tool}",             "badge": "{TOOL}",       "fill": "#CC79A7", "text": "#CC79A7", "textOnFill": "#000000", "shape": "square",          "line": "solid",  "layer": "derived" },
     "policy":    { "legend": "Chosen by this app",         "badge": "POLICY",       "fill": "#E69F00", "text": "#E69F00", "textOnFill": "#000000", "shape": "triangle",        "line": "solid",  "layer": "policy" },
-    "violation": { "legend": "Breaks a spec MUST",         "badge": "SPEC",         "fill": "#D55E00", "text": "#D55E00", "textOnFill": "#FFFFFF", "shape": "octagon",         "line": "solid",  "glyph": "✖", "asciiGlyph": "[X]" },
+    "violation": { "legend": "Does not obey a spec MUST",  "badge": "SPEC",         "fill": "#D55E00", "text": "#D55E00", "textOnFill": "#FFFFFF", "shape": "octagon",         "line": "solid",  "glyph": "✖", "asciiGlyph": "[X]" },
     "warning":   { "legend": "{tool} says ...",            "badge": "{TOOL}",       "fill": "#CC79A7", "text": "#CC79A7", "textOnFill": "#000000", "shape": "outlined-square", "line": "solid",  "glyph": "⚠", "asciiGlyph": "[!]", "fillStyle": "outline" },
-    "absent":    { "legend": "not in file / ignored",      "badge": "n/a",          "fill": "#8C8C8C", "text": "#8C8C8C", "textOnFill": "#000000", "shape": "none",            "line": "dotted", "italic": true, "glyph": "—", "asciiGlyph": "-" },
-    "host":      { "legend": "Left to the host by {ref}",  "badge": "HOST-DEFINED", "fill": "#999999", "text": "#999999", "textOnFill": "#000000", "shape": "none",            "line": "dotted" },
+    "absent":    { "legend": "Not in the file, or ignored", "badge": "n/a",          "fill": "#8C8C8C", "text": "#8C8C8C", "textOnFill": "#000000", "shape": "none",            "line": "dotted", "italic": true, "glyph": "—", "asciiGlyph": "-" },
+    "host":      { "legend": "The host decides ({ref})",   "badge": "HOST-DEFINED", "fill": "#999999", "text": "#999999", "textOnFill": "#000000", "shape": "none",            "line": "dotted" },
     "credit":    { "legend": "Credit",                     "badge": "CREDIT",       "fill": "#FFFFFF", "text": "#FFFFFF", "textOnFill": "#000000", "shape": "none",            "line": "none" }
   },
   "toolTags": { "unity": "UNITY", "three.js": "THREE.JS", "blender": "BLENDER", "converter": "CONVERTER", "validator": "VALIDATOR" },
   "toolLegends": { "unity": "Made by Unity", "three.js": "Made by three.js", "blender": "Made by Blender", "converter": "Made by the converter" },
-  "policyLegends": { "unity": "Chosen by this sample", "three.js": "Chosen by this viewer", "blender": "Chosen by this exporter" },
+  "policyLegends": { "unity": "Chosen by this app", "three.js": "Chosen by this viewer", "blender": "Chosen by this exporter" },
   "panel": {
     "background": "#15171C", "backgroundAlpha": 0.92, "surface": "#1E2128", "surfaceRaised": "#272B34",
     "border": "#343A46", "textPrimary": "#E8EAED", "textSecondary": "#C8C8C8", "textMuted": "#8C8C8C",
     "accent": "#56B4E9", "radius": 8, "rowHeight": 22, "fontSize": 13, "fontSizeSmall": 11
   },
   "barLegend": "outline = u (host input), fill = v (after suppression)",
-  "diagnosticBanner": "Diagnostic view: showing content the hints would hide, on your request",
+  "diagnosticBanner": "Diagnostic view: this shows content that the hints hide. You turned it on.",
   "rules": [
-    "Vermillion only for a broken spec MUST in file data, from a validator report or a check mapped to a cited spec line in a tested table.",
-    "Load failures, incomplete validation, Humanoid Degraded, unbound projections and importer free-text errors are tool warnings (purple), worded '<tool> says ...'.",
-    "Live values change brightness or thickness, never hue.",
-    "Shape means the class everywhere; the feature is carried by the text label.",
-    "Identity is the index; names are labels.",
+    "Use vermillion only for file data that does not obey a spec MUST. The source must be a validator report, or a check that a tested table maps to a cited spec line.",
+    "Load failures, incomplete validation, Humanoid Degraded, unbound projections and free-text importer errors are tool warnings. Show them in purple, worded '<tool> says ...'.",
+    "A live value changes brightness or thickness. It does not change hue.",
+    "A shape always means the same class. The text label names the feature.",
+    "The index identifies an item. A name is only a label.",
     "Display names follow the spec: camera hint label > node.name > role; node visibility hint label > node.name > roles; primitive visibility hint label > roles. Names come from the file.",
-    "Every SPEC-CALC value lists its inputs and who chose them.",
-    "Every section opens with one plain 'what this is / is not' line.",
-    "A diagnostic departure is announced by a banner.",
-    "No absolute paths on screen; file names only.",
-    "If a glyph does not render, use the ASCII tag with the same colour."
+    "Each SPEC-CALC value lists its inputs and who chose them.",
+    "Each section starts with one plain line that says what it is and what it is not.",
+    "A diagnostic view shows a banner.",
+    "Show file names only. Do not show absolute paths.",
+    "If a glyph does not render, use the ASCII tag in the same colour."
   ],
   "motionCredits": {
     "CMU_": "Motion: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu)",
